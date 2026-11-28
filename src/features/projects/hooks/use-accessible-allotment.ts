@@ -33,11 +33,12 @@ export const useAccessibleAllotment = ({
     const sashSize = sash
       ? sash.offsetWidth || sash.getBoundingClientRect().width || 8
       : 8;
-    const total = hasMeasuredLayoutRef.current
-      ? fallbackTotal
-      : measuredTotal
-        ? Math.max(0, measuredTotal - sashSize)
-        : fallbackTotal;
+    // The container can change size without an Allotment onChange event.
+    // Always prefer its current measurement so keyboard resizing and ARIA
+    // bounds do not keep using the width from before a viewport resize.
+    const total = measuredTotal
+      ? Math.max(0, measuredTotal - sashSize)
+      : fallbackTotal;
     const currentFirstSize = hasMeasuredLayoutRef.current
       ? sizesRef.current[0]
       : total * (defaultFirstPaneSize / (defaultFirstPaneSize + defaultSecondPaneSize));
