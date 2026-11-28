@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Group, Panel, Separator, useGroupRef } from "react-resizable-panels";
 import {
   Loader2Icon,
   TerminalSquareIcon,
@@ -26,10 +26,27 @@ import { useProject } from "../hooks/use-projects";
 
 import { Id } from "../../../../convex/_generated/dataModel";
 
-export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
+export const PreviewView = ({
+  projectId,
+  onRegisterReset,
+}: {
+  projectId: Id<"projects">;
+  onRegisterReset?: (reset: (() => void) | null) => void;
+}) => {
   const project = useProject(projectId);
   const [showTerminal, setShowTerminal] = useState(true);
   const clearTerminalRef = useRef<(() => void) | null>(null);
+  const previewPanelsRef = useGroupRef();
+  const resetPreviewLayout = useCallback(() => {
+    previewPanelsRef.current?.setLayout(
+      showTerminal ? { preview: 65, terminal: 35 } : { preview: 100 },
+    );
+  }, [previewPanelsRef, showTerminal]);
+
+  useEffect(() => {
+    onRegisterReset?.(resetPreviewLayout);
+    return () => onRegisterReset?.(null);
+  }, [onRegisterReset, resetPreviewLayout]);
 
   const {
     status,
@@ -208,8 +225,17 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
       )}
 
       <div className="flex-1 min-h-0">
-        <Group orientation="vertical" className="h-full w-full min-h-0">
-          <Panel defaultSize={showTerminal ? "65%" : "100%"} minSize="120px" className="min-h-0">
+        <Group
+          groupRef={previewPanelsRef}
+          orientation="vertical"
+          className="h-full w-full min-h-0"
+        >
+          <Panel
+            id="preview"
+            defaultSize={showTerminal ? "65%" : "100%"}
+            minSize="120px"
+            className="min-h-0"
+          >
             {error && (
               <div className="size-full flex items-center justify-center text-muted-foreground">
                 <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
@@ -252,7 +278,13 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
             </Separator>
           )}
           {showTerminal && (
-            <Panel defaultSize="35%" minSize="100px" maxSize="500px" className="min-h-0">
+            <Panel
+              id="terminal"
+              defaultSize="35%"
+              minSize="100px"
+              maxSize="500px"
+              className="min-h-0"
+            >
               <div className="h-full flex flex-col bg-background border-t">
                 <div
                   data-testid="terminal-toolbar"
