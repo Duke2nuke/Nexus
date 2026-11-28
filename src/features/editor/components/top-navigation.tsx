@@ -156,6 +156,7 @@ export const TopNavigation = ({
   const draggedTabIdRef = useRef<Id<"files"> | null>(null);
   const suppressNextClickRef = useRef(false);
   const [dropTarget, setDropTarget] = useState<{ fileId: Id<"files">; position: "before" | "after" } | null>(null);
+  const dropTargetRef = useRef<{ fileId: Id<"files">; position: "before" | "after" } | null>(null);
   const [reorderAnnouncement, setReorderAnnouncement] = useState("");
   const reorderInstructionsId = useId();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -183,6 +184,7 @@ export const TopNavigation = ({
     draggedTabIdRef.current = fileId;
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", fileId);
+    dropTargetRef.current = null;
     setDropTarget(null);
   };
 
@@ -194,10 +196,12 @@ export const TopNavigation = ({
     e.dataTransfer.dropEffect = "move";
     const bounds = e.currentTarget.getBoundingClientRect();
     const position = e.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
+    const nextDropTarget = { fileId, position };
+    dropTargetRef.current = nextDropTarget;
     setDropTarget((current) =>
       current?.fileId === fileId && current.position === position
         ? current
-        : { fileId, position }
+        : nextDropTarget
     );
   };
 
@@ -206,8 +210,11 @@ export const TopNavigation = ({
     if (!draggedFileId || draggedFileId === fileId) return;
 
     e.preventDefault();
+    const cachedDropTarget = dropTargetRef.current;
     const bounds = e.currentTarget.getBoundingClientRect();
-    const position = e.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
+    const position = cachedDropTarget?.fileId === fileId
+      ? cachedDropTarget.position
+      : e.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
     const remainingTabs = openTabs.filter((tabId) => tabId !== draggedFileId);
     const targetIndex = remainingTabs.indexOf(fileId);
     if (targetIndex !== -1) {
@@ -216,12 +223,14 @@ export const TopNavigation = ({
       setReorderAnnouncement(`Moved tab to position ${nextIndex + 1} of ${openTabs.length}.`);
       suppressNextClickRef.current = true;
     }
+    dropTargetRef.current = null;
     setDropTarget(null);
   };
 
   const handleTabDragEnd = () => {
     if (draggedTabIdRef.current) suppressNextClickRef.current = true;
     draggedTabIdRef.current = null;
+    dropTargetRef.current = null;
     setDropTarget(null);
   };
 

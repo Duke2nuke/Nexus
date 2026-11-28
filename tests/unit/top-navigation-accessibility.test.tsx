@@ -34,6 +34,10 @@ vi.mock("@/features/projects/hooks/use-files", () => ({
   useFiles: () => mockProjectFilesList,
 }));
 
+vi.mock("@/features/projects/hooks/use-projects", () => ({
+  useProject: () => ({ _id: "proj_123", name: "Test Project" }),
+}));
+
 // Mock useEditor hook
 const mockCloseTab = vi.fn();
 const mockCloseAllTabs = vi.fn();

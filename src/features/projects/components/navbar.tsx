@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { CloudCheckIcon, LoaderIcon, SettingsIcon } from "lucide-react";
 import { UserButton } from "@clerk/nextjs";
 import { Poppins } from "next/font/google";
+import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
 import {
@@ -48,7 +49,7 @@ export const Navbar = ({
   const isCommittedRef = useRef(false);
 
   const handleStartRename = () => {
-    if (!project) return;
+    if (!project || isRenamePending) return;
     isCommittedRef.current = false;
     setName(project.name);
     setIsRenaming(true);
@@ -65,10 +66,10 @@ export const Navbar = ({
       return;
     }
 
+    setIsRenaming(false);
     setIsRenamePending(true);
     try {
       await renameProject({ id: projectId, name: trimmedName });
-      setIsRenaming(false);
     } catch (error) {
       console.error(error);
       setName(project.name);
