@@ -83,7 +83,7 @@ function mockViewport(initiallyMobile: boolean) {
       if (matchMediaDescriptor) {
         Object.defineProperty(window, "matchMedia", matchMediaDescriptor);
       } else {
-        delete (window as Window & { matchMedia?: typeof window.matchMedia }).matchMedia;
+        delete (window as unknown as { matchMedia?: (query: string) => MediaQueryList }).matchMedia;
       }
       if (innerWidthDescriptor) {
         Object.defineProperty(window, "innerWidth", innerWidthDescriptor);
@@ -136,7 +136,9 @@ describe("mobile workbench navigation (Issue #164)", () => {
       "chat",
     );
     expect(screen.getByTestId("conversation-sidebar")).toBeInTheDocument();
-    expect(screen.getByTestId("conversation-sidebar").parentElement).not.toHaveAttribute("hidden");
+    expect(screen.getByTestId("conversation-sidebar").parentElement).not.toHaveAttribute(
+      "hidden",
+    );
     expect(screen.getByTestId("project-navbar").parentElement).toHaveClass("overflow-hidden");
   });
 
