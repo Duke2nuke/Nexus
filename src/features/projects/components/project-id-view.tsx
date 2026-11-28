@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { Allotment } from "allotment";
 import { FileIcon } from "@react-symbols/icons/utils";
 import { FileTextIcon, SearchIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { EditorView } from "@/features/editor/components/editor-view";
@@ -441,6 +442,20 @@ export const ProjectIdView = ({
           }}
         />
         <CommandList>
+          <CommandGroup heading="Actions">
+            <CommandItem
+              value="restart preview reload webcontainer"
+              disabled={isPreviewRestarting || !isPreviewRestartAvailable}
+              onSelect={handleRestartPreview}
+            >
+              {isPreviewRestarting
+                ? "Restarting Preview..."
+                : isPreviewRestartAvailable
+                  ? "Restart Preview"
+                  : "Restart Preview (Unavailable)"}
+            </CommandItem>
+          </CommandGroup>
+          <CommandSeparator />
           {isPending ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Searching...
