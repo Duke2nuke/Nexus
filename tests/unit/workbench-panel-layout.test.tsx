@@ -69,25 +69,25 @@ describe("workbench panel sizing (Issue #165)", () => {
     const container = screen.getByTestId("allotment").parentElement as HTMLDivElement;
     Object.defineProperty(container, "clientWidth", {
       configurable: true,
-      value: 360,
+      value: 480,
     });
 
     const minimums = screen
       .getAllByTestId("allotment-pane")
       .map((pane) => Number(pane.getAttribute("data-min-size")));
     expect(minimums).toEqual([112, 240]);
-    expect(minimums.reduce((total, size) => total + size, 0)).toBeLessThanOrEqual(
+    expect(minimums.reduce((total, size) => total + size, 0) + 8).toBeLessThanOrEqual(
       container.clientWidth,
     );
 
     const separator = awaitSeparator();
     expect(separator).toHaveAttribute("aria-label", "Resize conversation sidebar");
     expect(separator).toHaveAttribute("aria-valuemin", "0");
-    expect(separator).toHaveAttribute("aria-valuemax", "120");
+    expect(separator).toHaveAttribute("aria-valuemax", "112");
     expect(separator).toHaveAttribute("tabindex", "0");
 
     fireEvent.keyDown(separator, { key: "End" });
-    expect(mockResize).toHaveBeenCalledWith([120, 240]);
+    expect(mockResize).toHaveBeenCalledWith([112, 360]);
   });
 
   it("resets the outer split through the existing Allotment ref", () => {
