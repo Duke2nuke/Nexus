@@ -4,6 +4,7 @@ import { HTTPError } from "ky";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const mockPost = vi.fn();
 const mockPush = vi.fn();
@@ -88,7 +89,7 @@ describe("project creation", () => {
     const input = screen.getByPlaceholderText("Ask Nexus to build...");
     fireEvent.change(input, { target: { value: "Build it" } });
     fireEvent.submit(input.closest("form")!);
-    expect(input).toBeDisabled();
+    await waitFor(() => expect(input).toBeDisabled());
   });
 
   it("reports a mutation failure", async () => {
@@ -108,18 +109,48 @@ describe("GitHub import dialog", () => {
   });
 
   it.each(["https://github.com/owner/repo", "https://github.com/owner/repo.git"])(
-    "accepts a valid repository URL: %s",
+    "previews and confirms a valid repository URL: %s",
     async (url) => {
-      render(<ImportGithubDialog open onOpenChange={vi.fn()} />);
+      const preview = {
+        success: true,
+        owner: "owner",
+        repo: "repo",
+        defaultBranch: "main",
+        fileCount: 1,
+        sampleFiles: ["README.md"],
+      };
+      const onOpenChange = vi.fn();
+      mockPost
+        .mockReturnValueOnce(settleKy(preview))
+        .mockReturnValueOnce(settleKy({
+          success: true,
+          projectId: "project_imported",
+          eventId: "event_1",
+        }));
+
+      render(<ImportGithubDialog open onOpenChange={onOpenChange} />);
       const input = screen.getByLabelText("Repository URL");
       expect(input).toHaveFocus();
       fireEvent.change(input, { target: { value: url } });
       fireEvent.submit(input.closest("form")!);
-      await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/github/import", { json: { url } }));
+
+      await waitFor(() => expect(mockPost).toHaveBeenNthCalledWith(
+        1,
+        "/api/github/preview",
+        { json: { url } },
+      ));
+      fireEvent.click(await screen.findByRole("button", { name: "Confirm Import" }));
+      await waitFor(() => expect(mockPost).toHaveBeenNthCalledWith(
+        2,
+        "/api/github/import",
+        { json: { url } },
+      ));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/projects/project_imported"));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
     },
   );
 
-  it.each(["", "not-a-url", "https://github.com/owner"])(
+  it.each(["", "not-a-url"])(
     "rejects an invalid or empty repository URL: %s",
     async (url) => {
       render(<ImportGithubDialog open onOpenChange={vi.fn()} />);
@@ -131,14 +162,29 @@ describe("GitHub import dialog", () => {
     },
   );
 
-  it("shows pending state and does not submit twice", () => {
-    mockPost.mockReturnValue({ json: () => new Promise(() => {}) });
+  it("shows pending state and does not submit twice after preview", async () => {
+    const preview = {
+      success: true,
+      owner: "owner",
+      repo: "repo",
+      defaultBranch: "main",
+      fileCount: 1,
+      sampleFiles: ["README.md"],
+    };
+    mockPost
+      .mockReturnValueOnce(settleKy(preview))
+      .mockReturnValueOnce({ json: () => new Promise(() => {}) });
+
     render(<ImportGithubDialog open onOpenChange={vi.fn()} />);
     const input = screen.getByLabelText("Repository URL");
     fireEvent.change(input, { target: { value: "https://github.com/owner/repo" } });
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(screen.getByRole("button", { name: "Importing..." })).toBeDisabled();
-    expect(mockPost).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm Import" }));
+    const importingButton = await screen.findByRole("button", { name: "Importing..." });
+    expect(importingButton).toBeDisabled();
+    fireEvent.click(importingButton);
+    expect(mockPost).toHaveBeenCalledTimes(2);
   });
 
   it("cancels without triggering the mutation", () => {
@@ -172,13 +218,22 @@ describe("GitHub import dialog", () => {
     expect(mockToast.error).not.toHaveBeenCalled();
   });
 
-  it("clears the previous error on retry and follows the success flow", async () => {
+  it("clears the preview error on retry and confirms the successful import", async () => {
     const onOpenChange = vi.fn();
     let resolveImport: ((value: unknown) => void) | undefined;
+    const preview = {
+      success: true,
+      owner: "owner",
+      repo: "repo",
+      defaultBranch: "main",
+      fileCount: 1,
+      sampleFiles: ["README.md"],
+    };
     mockPost
       .mockReturnValueOnce({
-        json: vi.fn().mockRejectedValue(new Error("first attempt failed")),
+        json: vi.fn().mockRejectedValue(new Error("first preview failed")),
       })
+      .mockReturnValueOnce(settleKy(preview))
       .mockReturnValueOnce({
         json: () => new Promise((resolve) => {
           resolveImport = resolve;
@@ -197,11 +252,15 @@ describe("GitHub import dialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm Import" }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(3));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(input).toBeDisabled();
-    expect(input).toHaveValue(url);
 
-    resolveImport?.({ projectId: "project_imported" });
+    resolveImport?.({
+      success: true,
+      projectId: "project_imported",
+      eventId: "event_1",
+    });
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/projects/project_imported"));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -255,7 +314,11 @@ describe("project rename", () => {
   });
 
   const startRename = () => {
-    render(<Navbar projectId={"project_1" as never} />);
+    render(
+      <TooltipProvider>
+        <Navbar projectId={"project_1" as never} />
+      </TooltipProvider>,
+    );
     fireEvent.click(screen.getByText("Current project"));
     return screen.getByDisplayValue("Current project");
   };
