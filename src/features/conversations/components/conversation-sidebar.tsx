@@ -19,6 +19,7 @@ import {
   PromptInput,
   PromptInputAttachmentButton,
   PromptInputBody,
+  PromptInputVoiceButton,
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
@@ -431,6 +432,15 @@ export const ConversationSidebar = ({
             <PromptInputFooter className="flex-wrap items-center">
               <PromptInputTools className="min-w-0 flex-wrap">
                 <PromptInputAttachmentButton />
+                <PromptInputVoiceButton
+                  onTranscript={(transcript) =>
+                    setInput((current) =>
+                      current.trim()
+                        ? `${current.trim()} ${transcript}`
+                        : transcript,
+                    )
+                  }
+                />
               </PromptInputTools>
               <PromptInputSubmit
                 aria-label={isProcessing ? "Cancel request" : "Send message"}
