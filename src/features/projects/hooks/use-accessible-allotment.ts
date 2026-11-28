@@ -16,6 +16,10 @@ export const useAccessibleAllotment = ({
   defaultSizes,
   stepSize = 24,
 }: UseAccessibleAllotmentOptions) => {
+  const minimumFirstPaneSize = minSizes[0];
+  const minimumSecondPaneSize = minSizes[1];
+  const defaultFirstPaneSize = defaultSizes[0];
+  const defaultSecondPaneSize = defaultSizes[1];
   const allotmentRef = useRef<AllotmentHandle>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sizesRef = useRef<number[]>(defaultSizes);
@@ -30,9 +34,9 @@ export const useAccessibleAllotment = ({
       : measuredTotal || fallbackTotal;
     const currentFirstSize = hasMeasuredLayoutRef.current
       ? sizesRef.current[0]
-      : total * (defaultSizes[0] / (defaultSizes[0] + defaultSizes[1]));
-    const minimumFirstSize = Math.min(minSizes[0], Math.max(0, total - minSizes[1]));
-    const maximumFirstSize = Math.max(minimumFirstSize, total - minSizes[1]);
+      : total * (defaultFirstPaneSize / (defaultFirstPaneSize + defaultSecondPaneSize));
+    const minimumFirstSize = Math.min(minimumFirstPaneSize, Math.max(0, total - minimumSecondPaneSize));
+    const maximumFirstSize = Math.max(minimumFirstSize, total - minimumSecondPaneSize);
 
     return {
       total,
@@ -40,7 +44,7 @@ export const useAccessibleAllotment = ({
       minimumFirstSize,
       maximumFirstSize,
     };
-  }, [defaultSizes, minSizes]);
+  }, [defaultFirstPaneSize, defaultSecondPaneSize, minimumFirstPaneSize, minimumSecondPaneSize]);
 
   const updateSeparatorAttributes = useCallback(() => {
     const container = containerRef.current;
