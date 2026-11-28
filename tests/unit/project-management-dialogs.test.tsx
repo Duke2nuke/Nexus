@@ -7,7 +7,7 @@ import "@testing-library/jest-dom/vitest";
 
 const mockPost = vi.fn();
 const mockPush = vi.fn();
-const mockToast = { error: vi.fn(), success: vi.fn() };
+const mockToast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 const mockOpenUserProfile = vi.fn();
 const mockRenameProject = vi.fn();
 const mockDeleteProject = vi.fn();
