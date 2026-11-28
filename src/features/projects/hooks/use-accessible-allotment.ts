@@ -29,9 +29,15 @@ export const useAccessibleAllotment = ({
     const container = containerRef.current;
     const fallbackTotal = sizesRef.current.reduce((total, size) => total + size, 0);
     const measuredTotal = container?.clientWidth ?? 0;
+    const sash = container?.querySelector<HTMLElement>(".sash");
+    const sashSize = sash
+      ? sash.offsetWidth || sash.getBoundingClientRect().width || 8
+      : 8;
     const total = hasMeasuredLayoutRef.current
       ? fallbackTotal
-      : measuredTotal || fallbackTotal;
+      : measuredTotal
+        ? Math.max(0, measuredTotal - sashSize)
+        : fallbackTotal;
     const currentFirstSize = hasMeasuredLayoutRef.current
       ? sizesRef.current[0]
       : total * (defaultFirstPaneSize / (defaultFirstPaneSize + defaultSecondPaneSize));
