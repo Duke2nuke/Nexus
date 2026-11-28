@@ -100,7 +100,11 @@ vi.mock("@/features/projects/components/file-explorer", () => ({
   FileExplorer: () => <div data-testid="file-explorer" />,
 }));
 vi.mock("@/features/projects/components/preview-view", () => ({
-  PreviewView: () => <div data-testid="preview-view" />,
+  PreviewView: ({ onResetLayout }: { onResetLayout?: () => void }) => (
+    <button type="button" aria-label="Reset workbench layout" onClick={onResetLayout}>
+      Reset workbench layout
+    </button>
+  ),
 }));
 vi.mock("@/features/projects/components/export-popover", () => ({
   ExportPopover: () => null,
