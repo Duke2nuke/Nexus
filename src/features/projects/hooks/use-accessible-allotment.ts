@@ -1,0 +1,135 @@
+"use client";
+
+import { useCallback, useEffect, useRef } from "react";
+import type { AllotmentHandle } from "allotment";
+
+interface UseAccessibleAllotmentOptions {
+  label: string;
+  minSizes: [number, number];
+  defaultSizes: [number, number];
+  stepSize?: number;
+}
+
+export const useAccessibleAllotment = ({
+  label,
+  minSizes,
+  defaultSizes,
+  stepSize = 24,
+}: UseAccessibleAllotmentOptions) => {
+  const allotmentRef = useRef<AllotmentHandle>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const sizesRef = useRef<number[]>(defaultSizes);
+  const hasMeasuredLayoutRef = useRef(false);
+
+  const getSizing = useCallback(() => {
+    const container = containerRef.current;
+    const fallbackTotal = sizesRef.current.reduce((total, size) => total + size, 0);
+    const measuredTotal = container?.clientWidth ?? 0;
+    const total = hasMeasuredLayoutRef.current
+      ? fallbackTotal
+      : measuredTotal || fallbackTotal;
+    const currentFirstSize = hasMeasuredLayoutRef.current
+      ? sizesRef.current[0]
+      : total * (defaultSizes[0] / (defaultSizes[0] + defaultSizes[1]));
+    const minimumFirstSize = Math.min(minSizes[0], Math.max(0, total - minSizes[1]));
+    const maximumFirstSize = Math.max(minimumFirstSize, total - minSizes[1]);
+
+    return {
+      total,
+      currentFirstSize: Math.min(maximumFirstSize, Math.max(minimumFirstSize, currentFirstSize)),
+      minimumFirstSize,
+      maximumFirstSize,
+    };
+  }, [defaultSizes, minSizes]);
+
+  const updateSeparatorAttributes = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const { currentFirstSize, maximumFirstSize } = getSizing();
+    container.querySelectorAll<HTMLElement>(".sash").forEach((separator) => {
+      separator.setAttribute("role", "separator");
+      separator.setAttribute("tabindex", "0");
+      separator.setAttribute("aria-label", label);
+      separator.setAttribute("aria-orientation", "vertical");
+      // The sidebar panes intentionally support Allotment's snap-to-collapse behavior.
+      separator.setAttribute("aria-valuemin", "0");
+      separator.setAttribute("aria-valuemax", String(Math.round(maximumFirstSize)));
+      separator.setAttribute("aria-valuenow", String(Math.round(currentFirstSize)));
+      separator.setAttribute(
+        "aria-valuetext",
+        currentFirstSize < 1 ? "Collapsed" : `${Math.round(currentFirstSize)} pixels`,
+      );
+    });
+  }, [getSizing, label]);
+
+  const handleChange = useCallback((sizes: number[]) => {
+    sizesRef.current = sizes;
+    hasMeasuredLayoutRef.current = true;
+    updateSeparatorAttributes();
+  }, [updateSeparatorAttributes]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const isDecrease = event.key === "ArrowLeft";
+      const isIncrease = event.key === "ArrowRight";
+      const isHome = event.key === "Home";
+      const isEnd = event.key === "End";
+
+      if (!isDecrease && !isIncrease && !isHome && !isEnd) return;
+
+      event.preventDefault();
+
+      const { total, currentFirstSize, minimumFirstSize, maximumFirstSize } = getSizing();
+      if (!total) return;
+
+      const step = event.shiftKey ? stepSize * 4 : stepSize;
+      const requestedSize = isHome
+        ? minimumFirstSize
+        : isEnd
+          ? maximumFirstSize
+          : currentFirstSize + (isIncrease ? step : -step);
+      const nextFirstSize = Math.min(
+        maximumFirstSize,
+        Math.max(minimumFirstSize, requestedSize),
+      );
+      const nextSizes = [nextFirstSize, total - nextFirstSize];
+
+      sizesRef.current = nextSizes;
+      hasMeasuredLayoutRef.current = true;
+      allotmentRef.current?.resize(nextSizes);
+      updateSeparatorAttributes();
+    };
+
+    const decorateSeparators = () => {
+      container.querySelectorAll<HTMLElement>(".sash").forEach((separator) => {
+        separator.addEventListener("keydown", handleKeyDown);
+      });
+      updateSeparatorAttributes();
+    };
+
+    const mutationObserver = new MutationObserver(decorateSeparators);
+    mutationObserver.observe(container, { childList: true, subtree: true });
+
+    const resizeObserver =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(decorateSeparators);
+    resizeObserver?.observe(container);
+
+    decorateSeparators();
+
+    return () => {
+      mutationObserver.disconnect();
+      resizeObserver?.disconnect();
+      container.querySelectorAll<HTMLElement>(".sash").forEach((separator) => {
+        separator.removeEventListener("keydown", handleKeyDown);
+      });
+    };
+  }, [getSizing, stepSize, updateSeparatorAttributes]);
+
+  return { allotmentRef, containerRef, onChange: handleChange };
+};
