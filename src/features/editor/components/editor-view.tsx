@@ -206,7 +206,11 @@ export const EditorView = ({
                 {saveStatus === "Saved" && <CheckIcon className="mr-1 inline size-3" />}
                 {saveStatus === "Saving" && <RefreshCwIcon className="mr-1 inline size-3 animate-spin" />}
                 {saveStatus === "Conflict" && <AlertTriangleIcon className="mr-1 inline size-3" />}
-                {saveStatus}
+                {saveStatus === "Saving"
+                  ? "Saving..."
+                  : saveError
+                    ? `Save failed: ${saveError}`
+                    : saveStatus}
               </span>
             </div>
           )}
