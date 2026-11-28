@@ -6,30 +6,46 @@ import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
 
-export const getLanguageExtension = (filename: string): Extension => {
+interface LanguageConfig {
+  label: string;
+  createExtension: () => Extension;
+}
+
+const getLanguageConfig = (filename: string): LanguageConfig | undefined => {
   const ext = filename.split(".").pop()?.toLowerCase();
 
-  switch(ext) {
+  switch (ext) {
     case "js":
-      return javascript();
+      return { label: "JavaScript", createExtension: () => javascript() };
     case "jsx":
-      return javascript({ jsx: true });
+      return { label: "JavaScript", createExtension: () => javascript({ jsx: true }) };
     case "ts":
-      return javascript({ typescript: true });
+      return { label: "TypeScript", createExtension: () => javascript({ typescript: true }) };
     case "tsx":
-      return javascript({ typescript: true, jsx: true });
+      return {
+        label: "TypeScript",
+        createExtension: () => javascript({ typescript: true, jsx: true }),
+      };
     case "html":
-      return html();
+      return { label: "HTML", createExtension: () => html() };
     case "css":
-      return css();
+      return { label: "CSS", createExtension: () => css() };
     case "json":
-      return json();
+      return { label: "JSON", createExtension: () => json() };
     case "md":
     case "mdx":
-      return markdown();
+      return { label: "Markdown", createExtension: () => markdown() };
     case "py":
-      return python();
+      return { label: "Python", createExtension: () => python() };
     default:
-      return [];
+      return undefined;
   }
 };
+
+/** Returns the display name for the same language mapping used by CodeMirror. */
+export const getLanguageName = (filename: string): string =>
+  getLanguageConfig(filename)?.label ?? "Plain Text";
+
+/** Resolves the CodeMirror extension for a filename. */
+export const getLanguageExtension = (filename: string): Extension =>
+  getLanguageConfig(filename)?.createExtension() ?? [];
