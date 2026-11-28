@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Allotment } from "allotment";
 import { FileIcon } from "@react-symbols/icons/utils";
 import { FileTextIcon, RotateCcwIcon, SearchIcon } from "lucide-react";
