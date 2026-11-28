@@ -51,6 +51,10 @@ export const ProjectIdLayout = ({
   const [selectedCodeContext, setSelectedCodeContext] =
     useState<SelectedCodeContext | null>(null);
 
+  const [activeMobileSurface, setActiveMobileSurface] =
+    useState<MobileWorkbenchSurface>("editor");
+  const [isMobileLayout, setIsMobileLayout] = useState(false);
+
   const workbenchLayout = useAccessibleAllotment({
     label: "Resize conversation sidebar",
     minSizes: [MIN_SIDEBAR_WIDTH, MIN_MAIN_CONTENT_WIDTH],
@@ -85,9 +89,6 @@ export const ProjectIdLayout = ({
         mobileSurface: isMobileLayout ? activeMobileSurface : undefined,
       })
     : children;
-  const [activeMobileSurface, setActiveMobileSurface] =
-    useState<MobileWorkbenchSurface>("editor");
-  const [isMobileLayout, setIsMobileLayout] = useState(false);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 1023px)");
