@@ -33,16 +33,33 @@ describe("PreviewSettingsPopover", () => {
     mockUpdateSettings.mockResolvedValue(undefined);
   });
 
-  const renderSettings = (projectId = projectOne, initialValues = values, onSave = vi.fn()) =>
+  const renderSettings = (
+    projectId = projectOne,
+    initialValues = values,
+    onSave = vi.fn(),
+    onResetLayout?: () => void,
+  ) =>
     render(
       <PreviewSettingsPopover
         projectId={projectId}
         initialValues={initialValues}
         onSave={onSave}
+        onResetLayout={onResetLayout}
       />,
     );
 
   const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+
+  it("exposes a separate workbench layout reset action", () => {
+    const onResetLayout = vi.fn();
+    renderSettings(projectOne, values, vi.fn(), onResetLayout);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset workbench layout" }));
+
+    expect(onResetLayout).toHaveBeenCalledTimes(1);
+    expect(mockUpdateSettings).not.toHaveBeenCalled();
+  });
 
   it("saves all settings with the project identity captured at submission time", async () => {
     const onSave = vi.fn();
