@@ -509,14 +509,14 @@ export const ProjectIdView = ({
               Loading files...
             </div>
           ) : fileItems.length === 0 ? (
-            <CommandEmpty>No files in project.</CommandEmpty>
+            <div role="status" className="p-4 text-center text-sm text-muted-foreground">No files in project.</div>
           ) : activeSearchMode === "content" ? (
             !normalizedContentQuery.trim() ? (
               <div className="p-4 text-center text-sm text-muted-foreground">
                 Type text or symbols to search file contents...
               </div>
             ) : contentSearchResults && contentSearchResults.length === 0 ? (
-              <CommandEmpty>No matching content found.</CommandEmpty>
+              <div role="status" className="p-4 text-center text-sm text-muted-foreground">No matching content found.</div>
             ) : (
               <>
                 <CommandEmpty>No matching content found.</CommandEmpty>
