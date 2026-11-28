@@ -241,7 +241,7 @@ describe("selected project navigation (Issue #141)", () => {
       .getAllByTestId("allotment-pane")
       .map((pane) => Number(pane.getAttribute("data-min-size")));
     expect(minimums).toEqual([112, 240]);
-    expect(minimums.reduce((total, size) => total + size, 0)).toBeLessThanOrEqual(360);
+    expect(minimums.reduce((total, size) => total + size, 0) + 8).toBeLessThanOrEqual(360);
 
     fireEvent.click(screen.getByRole("button", { name: "Reset workbench layout" }));
     expect(mockAllotmentReset).toHaveBeenCalledTimes(1);
