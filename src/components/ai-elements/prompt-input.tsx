@@ -46,6 +46,7 @@ import {
   ImageIcon,
   Monitor,
   PlusIcon,
+  PaperclipIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react";
@@ -371,6 +372,7 @@ export const PromptInputProvider = ({
 // ============================================================================
 
 const LocalAttachmentsContext = createContext<AttachmentsContext | null>(null);
+const PromptInputSubmissionContext = createContext(false);
 
 export const usePromptInputAttachments = () => {
   // Prefer local context (inside PromptInput) as it has validation, fall back to provider
@@ -532,6 +534,8 @@ export const PromptInput = ({
   // Refs
   const inputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
+  const isSubmittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ----- Local attachments (only used when no provider)
   const [items, setItems] = useState<(FileUIPart & { id: string })[]>([]);
@@ -846,6 +850,14 @@ export const PromptInput = ({
     async (event) => {
       event.preventDefault();
 
+      // Lock synchronously before awaiting file conversion or the submit callback.
+      // This also protects keyboard submissions and rapid repeated clicks.
+      if (isSubmittingRef.current) {
+        return;
+      }
+      isSubmittingRef.current = true;
+      setIsSubmitting(true);
+
       const form = event.currentTarget;
       const text = usingProvider
         ? controller.textInput.value
@@ -854,50 +866,41 @@ export const PromptInput = ({
             return (formData.get("message") as string) || "";
           })();
 
-      // Reset form immediately after capturing text to avoid race condition
-      // where user input during async blob conversion would be lost
+      // Reset only after capturing the current draft. Failed sends keep the draft
+      // available for retry by restoring the captured value below.
       if (!usingProvider) {
         form.reset();
       }
 
       try {
-        // Convert blob URLs to data URLs asynchronously
         const convertedFiles: FileUIPart[] = await Promise.all(
           files.map(async ({ id: _id, ...item }) => {
             if (item.url?.startsWith("blob:")) {
               const dataUrl = await convertBlobUrlToDataUrl(item.url);
-              // If conversion failed, keep the original blob URL
-              return {
-                ...item,
-                url: dataUrl ?? item.url,
-              };
+              return { ...item, url: dataUrl ?? item.url };
             }
             return item;
           })
         );
 
-        const result = onSubmit({ files: convertedFiles, text }, event);
-
-        // Handle both sync and async onSubmit
-        if (result instanceof Promise) {
-          try {
-            await result;
-            clear();
-            if (usingProvider) {
-              controller.textInput.clear();
-            }
-          } catch {
-            // Don't clear on error - user may want to retry
-          }
-        } else {
-          // Sync function completed without throwing, clear inputs
-          clear();
-          if (usingProvider) {
-            controller.textInput.clear();
-          }
+        await onSubmit({ files: convertedFiles, text }, event);
+        clear();
+        if (usingProvider) {
+          controller.textInput.clear();
         }
       } catch {
-        // Don't clear on error - user may want to retry
+        // Preserve the user's draft and attachments when submission fails.
+        if (usingProvider) {
+          controller.textInput.setInput(text);
+        } else {
+          const textarea = form.elements.namedItem("message");
+          if (textarea instanceof HTMLTextAreaElement) {
+            textarea.value = text;
+          }
+        }
+      } finally {
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
     [usingProvider, controller, files, onSubmit, clear]
@@ -916,14 +919,16 @@ export const PromptInput = ({
         title="Upload files"
         type="file"
       />
-      <form
-        className={cn("w-full", className)}
-        onSubmit={handleSubmit}
-        ref={formRef}
-        {...props}
-      >
-        <InputGroup className="overflow-hidden rounded-lg!">{children}</InputGroup>
-      </form>
+      <PromptInputSubmissionContext.Provider value={isSubmitting}>
+        <form
+          className={cn("w-full min-w-0", className)}
+          onSubmit={handleSubmit}
+          ref={formRef}
+          {...props}
+        >
+          <InputGroup className="min-w-0 overflow-hidden rounded-lg!">{children}</InputGroup>
+        </form>
+      </PromptInputSubmissionContext.Provider>
     </>
   );
 
@@ -1174,6 +1179,25 @@ export const PromptInputButton = ({
   );
 };
 
+export const PromptInputAttachmentButton = ({
+  className,
+  ...props
+}: PromptInputButtonProps) => {
+  const attachments = usePromptInputAttachments();
+
+  return (
+    <PromptInputButton
+      aria-label="Attach files"
+      title="Attach files"
+      className={cn("shrink-0", className)}
+      onClick={attachments.openFileDialog}
+      {...props}
+    >
+      <PaperclipIcon className="size-4" />
+    </PromptInputButton>
+  );
+};
+
 export type PromptInputActionMenuProps = ComponentProps<typeof DropdownMenu>;
 export const PromptInputActionMenu = (props: PromptInputActionMenuProps) => (
   <DropdownMenu {...props} />
@@ -1229,9 +1253,11 @@ export const PromptInputSubmit = ({
   onStop,
   onClick,
   children,
+  disabled,
   ...props
 }: PromptInputSubmitProps) => {
   const isGenerating = status === "submitted" || status === "streaming";
+  const isSubmitting = useContext(PromptInputSubmissionContext);
 
   let Icon = <CornerDownLeftIcon className="size-4" />;
 
@@ -1257,11 +1283,13 @@ export const PromptInputSubmit = ({
 
   return (
     <InputGroupButton
-      aria-label={isGenerating ? "Stop" : "Submit"}
-      className={cn(className)}
+      aria-label={isGenerating ? "Cancel request" : isSubmitting ? "Sending message" : "Send message"}
+      aria-busy={isSubmitting || status === "submitted" || undefined}
+      className={cn("shrink-0", className)}
+      disabled={isGenerating ? !onStop : isSubmitting || disabled}
       onClick={handleClick}
       size={size}
-      type={isGenerating && onStop ? "button" : "submit"}
+      type={isGenerating ? "button" : "submit"}
       variant={variant}
       {...props}
     >
