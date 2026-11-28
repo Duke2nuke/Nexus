@@ -44,6 +44,7 @@ import type { ChatStatus, FileUIPart, SourceDocumentUIPart } from "ai";
 import {
   CornerDownLeftIcon,
   ImageIcon,
+  MicIcon,
   Monitor,
   PlusIcon,
   PaperclipIcon,
@@ -1194,6 +1195,120 @@ export const PromptInputAttachmentButton = ({
       {...props}
     >
       <PaperclipIcon className="size-4" />
+    </PromptInputButton>
+  );
+};
+
+type BrowserSpeechRecognitionEvent = {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+};
+
+type BrowserSpeechRecognition = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
+const getSpeechRecognitionConstructor = () => {
+  if (typeof window === "undefined") {
+    return undefined;
+  }
+
+  const speechWindow = window as Window & {
+    SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+    webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+  };
+
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+};
+
+export type PromptInputVoiceButtonProps = Omit<
+  PromptInputButtonProps,
+  "onClick"
+> & {
+  onTranscript: (transcript: string) => void;
+};
+
+export const PromptInputVoiceButton = ({
+  className,
+  children,
+  onTranscript,
+  ...props
+}: PromptInputVoiceButtonProps) => {
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const SpeechRecognitionConstructor = getSpeechRecognitionConstructor();
+
+  const handleClick = useCallback(() => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const Recognition = getSpeechRecognitionConstructor();
+    if (!Recognition) {
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        onTranscript(transcript);
+      }
+    };
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+    recognitionRef.current = recognition;
+
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+    }
+  }, [isListening, onTranscript]);
+
+  useEffect(
+    () => () => {
+      recognitionRef.current?.stop();
+    },
+    []
+  );
+
+  const isSupported = Boolean(SpeechRecognitionConstructor);
+
+  return (
+    <PromptInputButton
+      {...props}
+      aria-label={
+        isListening
+          ? "Stop voice input"
+          : isSupported
+            ? "Start voice input"
+            : "Voice input unavailable"
+      }
+      aria-pressed={isListening}
+      className={cn("shrink-0", className)}
+      disabled={!isSupported || props.disabled}
+      onClick={handleClick}
+      title={
+        isListening
+          ? "Stop voice input"
+          : isSupported
+            ? "Start voice input"
+            : "Voice input is not supported by this browser"
+      }
+    >
+      {children ?? <MicIcon className="size-4" />}
     </PromptInputButton>
   );
 };
