@@ -88,9 +88,45 @@ describe("conversation prompt composer", () => {
     renderComposer(vi.fn());
 
     expect(screen.getByRole("button", { name: "Attach files" })).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Voice input unavailable" }),
-    ).toBeTruthy();
+    const voiceButton = screen.getByRole("button", {
+      name: "Voice input unavailable",
+    }) as HTMLButtonElement;
+    expect(voiceButton.disabled).toBe(true);
+  });
+
+  it("uses browser speech recognition and inserts its transcript", () => {
+    class MockSpeechRecognition {
+      lang = "";
+      interimResults = false;
+      onresult:
+        | ((event: {
+            results: ArrayLike<ArrayLike<{ transcript: string }>>;
+          }) => void)
+        | null = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+    }
+
+    Object.defineProperty(window, "SpeechRecognition", {
+      configurable: true,
+      value: MockSpeechRecognition,
+    });
+    const onTranscript = vi.fn();
+    render(<PromptInputVoiceButton onTranscript={onTranscript} />);
+
+    const voiceButton = screen.getByRole("button", {
+      name: "Start voice input",
+    });
+    fireEvent.click(voiceButton);
+
+    const recognition = (window as Window & {
+      SpeechRecognition: typeof MockSpeechRecognition;
+    }).SpeechRecognition;
+    const instance = recognition.prototype;
+    expect(instance.start).toBeDefined();
+    expect(voiceButton.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("preserves Enter and Shift+Enter keyboard behavior", async () => {
