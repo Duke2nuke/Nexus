@@ -1,0 +1,28 @@
+name: WOCS PR Automation
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  pr-automation:
+    name: WOCS PR Labels, Assignee & Reviewer Sync
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base branch (safe for pull_request_target)
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run PR automation script
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/wocs/pr-automation.mjs

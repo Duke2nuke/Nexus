@@ -200,7 +200,7 @@ export const TopNavigation = ({
     setDropTarget((current) =>
       current?.fileId === fileId && current.position === position
         ? current
-        : { fileId, position }
+        : nextDropTarget
     );
   };
 
@@ -209,6 +209,7 @@ export const TopNavigation = ({
     if (!draggedFileId || draggedFileId === fileId) return;
 
     e.preventDefault();
+    const cachedDropTarget = dropTargetRef.current;
     const bounds = e.currentTarget.getBoundingClientRect();
     const hoveredTarget = dropTargetRef.current;
     const position = hoveredTarget?.fileId === fileId

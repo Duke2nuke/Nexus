@@ -1,0 +1,42 @@
+name: WOCS Issue Claim
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: wocs-claim-lock
+  cancel-in-progress: false
+
+jobs:
+  handle-claim-command:
+    name: Handle /claim or /unclaim
+    if: ${{ !github.event.issue.pull_request && (startsWith(github.event.comment.body, '/claim') || startsWith(github.event.comment.body, '/unclaim')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Process claim/unclaim command
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WOCS_LOCK_OWNER: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: node .github/scripts/wocs/issue-claim.mjs
+
+      # Note: Forced runner termination (e.g. SIGKILL) cannot guarantee cleanup;
+      # stale lock recovery in github-api.mjs remains the fallback.
+      - name: Cleanup claim lock on failure or cancellation
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WOCS_LOCK_OWNER: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: node .github/scripts/wocs/issue-claim.mjs --cleanup-lock

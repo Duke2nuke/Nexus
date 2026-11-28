@@ -48,7 +48,11 @@ describe("PreviewSettingsPopover", () => {
       />,
     );
 
-  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  const submit = () => {
+    const form = screen.getByLabelText("Install Command").closest("form");
+    if (!form) throw new Error("Preview settings form was not found");
+    fireEvent.submit(form);
+  };
 
 
   it("exposes a separate workbench layout reset action", () => {

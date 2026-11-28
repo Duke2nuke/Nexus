@@ -305,15 +305,13 @@ export const PreviewSettingsPopover = ({
                 );
               }}
             </form.Field>
-            <form.Subscribe
-              selector={(state) => [state.canSubmit, state.isSubmitting]}
-            >
-              {([canSubmit, isSubmitting]) => (
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
                 <Button
                   type="submit"
                   size="sm"
                   className="w-full"
-                  disabled={!canSubmit || isSubmitting}
+                  disabled={isSubmitting}
                 >
                   {isSubmitting ? "Saving..." : "Save Changes"}
                 </Button>

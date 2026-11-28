@@ -14,6 +14,7 @@ import { useProject } from "@/features/projects/hooks/use-projects";
 import { useSelectedProjectStore } from "../store/use-selected-project-store";
 import { getFilePath } from "@/features/preview/utils/file-tree";
 import { usePreviewRestartStore } from "@/features/preview/store/use-preview-restart-store";
+import { toast } from "sonner";
 import {
   searchFilesByContent,
 } from "../utils/content-search";
