@@ -128,7 +128,7 @@ export const ProjectIdLayout = ({
           })}
         </nav>
       )}
-      <div ref={workbenchLayout.containerRef} className="flex-1 min-h-0 min-w-0 overflow-hidden">
+      <div ref={workbenchLayout.containerRef} className="flex-1 flex overflow-hidden min-w-0">
         {isMobileLayout ? (
           <div className="relative h-full min-h-0 min-w-0 overflow-hidden">
             <div
@@ -150,7 +150,6 @@ export const ProjectIdLayout = ({
             </div>
           </div>
         ) : (
-          <div className="h-full min-h-0 min-w-0 flex overflow-hidden">
             <Allotment
               ref={workbenchLayout.allotmentRef}
               onChange={workbenchLayout.onChange}
@@ -177,7 +176,6 @@ export const ProjectIdLayout = ({
                 {childWithChatBridge}
               </Allotment.Pane>
             </Allotment>
-          </div>
         )}
       </div>
     </div>
