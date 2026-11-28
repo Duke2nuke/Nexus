@@ -96,7 +96,7 @@ describe("shared dialog focus management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open project dialog" }));
 
     const dialog = await screen.findByRole("dialog");
-    const outside = screen.getByText("Outside action") as HTMLButtonElement;
+    const outside = screen.getByRole("button", { name: "Outside action", hidden: true });
     outside.focus();
 
     await waitFor(() => {

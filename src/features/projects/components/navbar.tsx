@@ -8,6 +8,7 @@ import { UserButton } from "@clerk/nextjs";
 import { Poppins } from "next/font/google";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
 
 import {
   Tooltip,
@@ -72,6 +73,7 @@ export const Navbar = ({
       await renameProject({ id: projectId, name: trimmedName });
     } catch (error) {
       console.error(error);
+      setIsRenaming(false);
       setName(project.name);
       toast.error(error instanceof Error ? error.message : "Unable to rename project");
     } finally {

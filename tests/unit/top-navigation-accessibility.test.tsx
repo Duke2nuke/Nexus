@@ -35,7 +35,7 @@ vi.mock("@/features/projects/hooks/use-files", () => ({
 }));
 
 vi.mock("@/features/projects/hooks/use-projects", () => ({
-  useProject: () => ({ _id: "proj_123", name: "Test Project" }),
+  useProject: () => ({ _id: "proj_123", name: "Test Project", updatedAt: 0 }),
 }));
 
 // Mock useEditor hook

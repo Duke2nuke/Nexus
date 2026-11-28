@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 // Mock subcomponents and third-party modules that require providers
@@ -100,7 +100,7 @@ describe("Navbar - Project rename duplicate submission and cancellation guards (
   });
 
   // Enter and Blur
-  it("submits rename exactly once when pressing Enter with a valid changed name", () => {
+  it("submits rename exactly once when pressing Enter with a valid changed name", async () => {
     renderNavbar();
 
     const nameDisplay = screen.getByText("Test Project");
@@ -109,6 +109,7 @@ describe("Navbar - Project rename duplicate submission and cancellation guards (
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "New Project Name" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
 
     expect(mockRenameProject).toHaveBeenCalledTimes(1);
     expect(mockRenameProject).toHaveBeenCalledWith({
@@ -342,8 +343,8 @@ describe("Navbar - Project rename duplicate submission and cancellation guards (
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.blur(input);
 
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
     expect(mockRenameProject).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("textbox")).toBeNull();
 
     consoleErrorSpy.mockRestore();
   });
@@ -367,7 +368,7 @@ describe("Navbar - Project rename duplicate submission and cancellation guards (
     consoleErrorSpy.mockRestore();
   });
 
-  it("allows a genuinely new rename interaction after the previous one completes", () => {
+  it("allows a genuinely new rename interaction after the previous one completes", async () => {
     renderNavbar();
 
     // First rename interaction
@@ -377,6 +378,7 @@ describe("Navbar - Project rename duplicate submission and cancellation guards (
     let input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "First Rename" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
 
     expect(mockRenameProject).toHaveBeenCalledTimes(1);
     expect(mockRenameProject).toHaveBeenCalledWith({
@@ -391,6 +393,7 @@ describe("Navbar - Project rename duplicate submission and cancellation guards (
     input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "Second Rename" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
 
     expect(mockRenameProject).toHaveBeenCalledTimes(2);
     expect(mockRenameProject).toHaveBeenLastCalledWith({

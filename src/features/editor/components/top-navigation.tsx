@@ -196,8 +196,7 @@ export const TopNavigation = ({
     e.dataTransfer.dropEffect = "move";
     const bounds = e.currentTarget.getBoundingClientRect();
     const position = e.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
-    const nextDropTarget = { fileId, position };
-    dropTargetRef.current = nextDropTarget;
+    dropTargetRef.current = { fileId, position };
     setDropTarget((current) =>
       current?.fileId === fileId && current.position === position
         ? current
@@ -212,8 +211,9 @@ export const TopNavigation = ({
     e.preventDefault();
     const cachedDropTarget = dropTargetRef.current;
     const bounds = e.currentTarget.getBoundingClientRect();
-    const position = cachedDropTarget?.fileId === fileId
-      ? cachedDropTarget.position
+    const hoveredTarget = dropTargetRef.current;
+    const position = hoveredTarget?.fileId === fileId
+      ? hoveredTarget.position
       : e.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
     const remainingTabs = openTabs.filter((tabId) => tabId !== draggedFileId);
     const targetIndex = remainingTabs.indexOf(fileId);
