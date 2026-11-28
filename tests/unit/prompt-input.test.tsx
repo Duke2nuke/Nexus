@@ -38,7 +38,8 @@ describe("conversation prompt composer", () => {
     const onSubmit = vi.fn();
     renderComposer(onSubmit);
 
-    fireEvent.submit(screen.getByRole("textbox", { name: "Message" }).closest("form")!);
+    const textarea = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.submit(textarea.closest("form")!);
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0].text).toBe("");
@@ -76,12 +77,18 @@ describe("conversation prompt composer", () => {
     fireEvent.submit(textarea.closest("form")!);
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect((screen.getByRole("button", { name: "Sending message" }) as HTMLButtonElement).disabled).toBe(true);
+    const sendingButton = screen.getByRole("button", {
+      name: "Sending message",
+    }) as HTMLButtonElement;
+    expect(sendingButton.disabled).toBe(true);
 
     resolveSubmit();
-    await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(false),
-    );
+    await waitFor(() => {
+      const sendButton = screen.getByRole("button", {
+        name: "Send message",
+      }) as HTMLButtonElement;
+      expect(sendButton.disabled).toBe(false);
+    });
   });
 
   it("keeps attachment and voice controls distinctly labeled", () => {
