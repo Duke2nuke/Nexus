@@ -26,7 +26,13 @@ import { useProject } from "../hooks/use-projects";
 
 import { Id } from "../../../../convex/_generated/dataModel";
 
-export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
+export const PreviewView = ({
+  projectId,
+  mobileSurface,
+}: {
+  projectId: Id<"projects">;
+  mobileSurface?: "preview" | "terminal" | null;
+}) => {
   const project = useProject(projectId);
   const [showTerminal, setShowTerminal] = useState(true);
   const clearTerminalRef = useRef<(() => void) | null>(null);
@@ -50,6 +56,9 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
   });
 
   const isLoading = status === "booting" || status === "installing";
+  const showPreviewPanel = mobileSurface !== "terminal";
+  const showTerminalPanel =
+    mobileSurface === "terminal" || (mobileSurface == null && showTerminal);
 
   const registerPreview = usePreviewRestartStore((state) => state.registerPreview);
   const unregisterPreview = usePreviewRestartStore((state) => state.unregisterPreview);
@@ -164,15 +173,17 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
           )}
         </div>
 
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-full rounded-none"
-          title="Toggle terminal"
-          onClick={() => setShowTerminal((value) => !value)}
-        >
-          <TerminalSquareIcon className="size-3" />
-        </Button>
+{mobileSurface == null && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-full rounded-none"
+                    title="Toggle terminal"
+                    onClick={() => setShowTerminal((value) => !value)}
+                  >
+                    <TerminalSquareIcon className="size-3" />
+                  </Button>
+        )}
         <PreviewSettingsPopover
           projectId={projectId}
           initialValues={project?.settings}
@@ -209,7 +220,12 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
 
       <div className="flex-1 min-h-0">
         <Group orientation="vertical" className="h-full w-full min-h-0">
-          <Panel defaultSize={showTerminal ? "65%" : "100%"} minSize="120px" className="min-h-0">
+          {showPreviewPanel && (
+          <Panel
+            defaultSize={mobileSurface === "preview" || !showTerminalPanel ? "100%" : "65%"}
+            minSize="120px"
+            className="min-h-0"
+          >
             {error && (
               <div className="size-full flex items-center justify-center text-muted-foreground">
                 <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
@@ -241,7 +257,8 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
             )}
           </Panel>
 
-          {showTerminal && (
+          )}
+          {mobileSurface == null && showTerminalPanel && (
             <Separator
               aria-label="Resize preview and terminal"
               className="relative z-10 flex h-3 w-full cursor-row-resize touch-none items-center justify-center border-y border-border/70 bg-muted/60 text-muted-foreground transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
@@ -251,8 +268,13 @@ export const PreviewView = ({ projectId }: { projectId: Id<"projects"> }) => {
               </div>
             </Separator>
           )}
-          {showTerminal && (
-            <Panel defaultSize="35%" minSize="100px" maxSize="500px" className="min-h-0">
+          {showTerminalPanel && (
+            <Panel
+              defaultSize={mobileSurface === "terminal" ? "100%" : "35%"}
+              minSize="100px"
+              maxSize={mobileSurface === "terminal" ? undefined : "500px"}
+              className="min-h-0"
+            >
               <div className="h-full flex flex-col bg-background border-t">
                 <div
                   data-testid="terminal-toolbar"

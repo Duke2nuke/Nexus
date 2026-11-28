@@ -73,10 +73,12 @@ export const ProjectIdView = ({
   projectId,
   conversationId,
   onSelectedCode,
+  mobileSurface,
 }: {
   projectId: Id<"projects">;
   conversationId?: Id<"conversations">;
   onSelectedCode?: (context: SelectedCodeContext) => void;
+  mobileSurface?: "explorer" | "editor" | "preview" | "terminal" | "chat";
 }) => {
   const [activeView, setActiveView] = useState<"editor" | "preview">("editor");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -273,7 +275,47 @@ export const ProjectIdView = ({
   };
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full min-w-0 flex flex-col overflow-hidden">
+      {mobileSurface !== undefined ? (
+        <div
+          data-testid="mobile-workbench-surfaces"
+          className="relative flex-1 min-h-0 min-w-0 overflow-hidden"
+        >
+          <section
+            aria-label="Explorer"
+            hidden={mobileSurface !== "explorer"}
+            className="absolute inset-0 min-w-0 overflow-hidden"
+          >
+            <FileExplorer projectId={projectId} />
+          </section>
+          <section
+            aria-label="Editor"
+            hidden={mobileSurface !== "editor"}
+            className="absolute inset-0 min-w-0 overflow-hidden"
+          >
+            <EditorView
+              projectId={projectId}
+              conversationId={conversationId}
+              onSelectedCode={onSelectedCode}
+            />
+          </section>
+          <section
+            aria-label="Preview and terminal"
+            hidden={mobileSurface !== "preview" && mobileSurface !== "terminal"}
+            className="absolute inset-0 min-w-0 overflow-hidden"
+          >
+            <PreviewView
+              projectId={projectId}
+              mobileSurface={
+                mobileSurface === "preview" || mobileSurface === "terminal"
+                  ? mobileSurface
+                  : null
+              }
+            />
+          </section>
+        </div>
+      ) : (
+        <>
       <nav role="tablist" aria-label="Project views" className="h-8.75 flex items-center bg-sidebar border-b">
         <Tab
           label="Code"
@@ -331,6 +373,8 @@ export const ProjectIdView = ({
           <PreviewView projectId={projectId} />
         </div>
       </div>
+        </>
+      )}
 
       <CommandDialog
         open={quickOpen}
