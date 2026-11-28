@@ -877,6 +877,8 @@ When implementing new Convex mutations or queries, follow this verification chec
 
 Nexus executes client-side Node.js containers directly inside the browser using the [WebContainer API](https://webcontainers.io) (`@webcontainer/api`) and [xterm.js](https://xtermjs.org). This powers the in-browser development environment, interactive terminal shell (`jsh`), dependency installation (`npm install`), and live project preview server.
 
+For a user-facing explanation of preview readiness, terminal behavior, and step-by-step browser troubleshooting, see the [Browser and WebContainer Troubleshooting Guide](browser-webcontainer-troubleshooting.md).
+
 Because WebContainer emulates an entire operating system process tree using WebAssembly and multi-threaded worker pools, it relies on modern browser primitives that are gated behind strict web security constraints.
 
 ---
@@ -901,15 +903,14 @@ WebContainer runtime execution depends on three core browser security capabiliti
 
 ### B. Browser Compatibility Matrix
 
-| Browser Engine / Platform | Minimum Version | Support Level | Technical Notes |
-| :--- | :--- | :--- | :--- |
-| **Google Chrome / Chromium** | 96+ | **Full Support** (Recommended) | Fully supports COEP `credentialless` and `same-origin` COOP with optimal WebAssembly execution speed. |
-| **Microsoft Edge** | 96+ | **Full Support** | Chromium-based; identical compatibility and performance to Google Chrome. |
-| **Brave / Opera / Vivaldi** | Chromium 96+ | **Full Support** | In Brave, default shields do not block WebContainers on secure origins, provided headers are served. |
-| **Mozilla Firefox** | 103+ | **Full Support** | Firefox 103+ introduced full support for COEP `credentialless`. Firefox requires strict origin isolation and Secure Context. |
-| **Safari (macOS)** | 16.4+ | **Supported** | Safari 16.4+ added support for `SharedArrayBuffer` in cross-origin isolated contexts. |
-| **Safari (iOS / iPadOS)** | iOS 16.4+ | **Limited** | Requires iOS 16.4+. Memory limits on mobile devices may limit large `npm install` runs; desktop browsers are strongly recommended. |
-| **Android Chrome** | 96+ | **Supported** | Functional, though device memory constraints can impact container compilation and heavy dev servers. |
+| Browser | Support level for WebContainers | Practical guidance |
+| :--- | :--- | :--- |
+| **Desktop Chromium browsers** (Chrome, Edge, Brave, Vivaldi, and similar) | **Supported; recommended** | Use a current desktop release. Chrome third-party-cookie blocking or aggressive Brave shields can still prevent startup; check the browser configuration if boot fails. |
+| **Firefox** | **Alpha / experimental** | Basic runtime support exists, but the required cross-origin isolation mode is not fully supported for this use case. Preview iframes and third-party assets can be limited. Try opening the generated preview URL in a separate tab. |
+| **Safari** | **Beta in Safari Technology Preview** | The official WebContainer guidance lists Safari 16.4 Technology Preview as beta. Do not assume ordinary stable Safari or iOS Safari has equivalent support. |
+| **Mobile browsers** | **Not a recommended baseline for Nexus contributors** | The IDE layout and browser memory constraints make desktop testing the safer default. Treat mobile behavior as unverified unless tested separately. |
+
+> Browser support changes over time. This status is intentionally aligned with the [official WebContainer browser-support guide](https://webcontainers.io/guides/browser-support) (last updated October 2026); check that guide before relying on a particular browser/version.
 
 ---
 
