@@ -71,6 +71,9 @@ describe("workbench panel sizing (Issue #165)", () => {
       configurable: true,
       value: 480,
     });
+    // Simulate the browser notifying the layout hook after the viewport size
+    // changes. The hook also observes element-level changes with ResizeObserver.
+    fireEvent(window, new Event("resize"));
 
     const minimums = screen
       .getAllByTestId("allotment-pane")
