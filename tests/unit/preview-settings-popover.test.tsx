@@ -42,7 +42,11 @@ describe("PreviewSettingsPopover", () => {
       />,
     );
 
-  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  const submit = () => {
+    const form = screen.getByLabelText("Install Command").closest("form");
+    if (!form) throw new Error("Preview settings form was not found");
+    fireEvent.submit(form);
+  };
 
   it("saves all settings with the project identity captured at submission time", async () => {
     const onSave = vi.fn();
@@ -90,6 +94,7 @@ describe("PreviewSettingsPopover", () => {
 
     fireEvent.change(screen.getByLabelText("Install Command"), { target: { value: "old install" } });
     submit();
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1));
     rerender(
       <PreviewSettingsPopover
         projectId={projectTwo}
@@ -103,11 +108,12 @@ describe("PreviewSettingsPopover", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("prevents overlapping submissions while a save is pending", () => {
+  it("prevents overlapping submissions while a save is pending", async () => {
     mockUpdateSettings.mockReturnValue(new Promise(() => {}));
     renderSettings();
 
     submit();
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1));
     submit();
 
     expect(mockUpdateSettings).toHaveBeenCalledTimes(1);

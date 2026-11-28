@@ -13,6 +13,7 @@ import { useProject } from "@/features/projects/hooks/use-projects";
 import { useSelectedProjectStore } from "../store/use-selected-project-store";
 import { getFilePath } from "@/features/preview/utils/file-tree";
 import { usePreviewRestartStore } from "@/features/preview/store/use-preview-restart-store";
+import { toast } from "sonner";
 import {
   searchFilesByContent,
 } from "../utils/content-search";
@@ -412,6 +413,20 @@ export const ProjectIdView = ({
           }}
         />
         <CommandList>
+          <CommandGroup heading="Actions">
+            <CommandItem
+              value="Restart Preview preview reload WebContainer"
+              disabled={!isPreviewRestartAvailable || isPreviewRestarting}
+              onSelect={handleRestartPreview}
+            >
+              {isPreviewRestarting
+                ? "Restarting Preview..."
+                : isPreviewRestartAvailable
+                  ? "Restart Preview"
+                  : "Restart Preview (Unavailable)"}
+            </CommandItem>
+          </CommandGroup>
+          <CommandSeparator />
           {isPending ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Searching...
