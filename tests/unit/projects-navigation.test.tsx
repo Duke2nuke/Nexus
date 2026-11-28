@@ -138,6 +138,8 @@ vi.mock("@/components/ui/command", () => ({
   CommandInput: () => null,
   CommandItem: () => null,
   CommandList: () => null,
+  CommandSeparator: () => null,
+  CommandShortcut: () => null,
 }));
 
 import { ProjectsList } from "@/features/projects/components/projects-list";
