@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Allotment } from "allotment";
 import { FileIcon } from "@react-symbols/icons/utils";
-import { FileTextIcon, RotateCcwIcon, SearchIcon } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
+import { FileTextIcon, SearchIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { EditorView } from "@/features/editor/components/editor-view";
@@ -315,16 +313,6 @@ export const ProjectIdView = ({
           onKeyDown={(e) => handleKeyDown(e, "preview")}
         />
         <div className="flex-1 flex justify-end h-full">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-full rounded-none"
-            onClick={handleResetWorkbenchLayout}
-            aria-label="Reset workbench layout"
-            title="Reset workbench layout"
-          >
-            <RotateCcwIcon className="size-3" />
-          </Button>
           <ExportPopover projectId={projectId} />
         </div>
       </nav>
@@ -368,6 +356,7 @@ export const ProjectIdView = ({
           <PreviewView
             projectId={projectId}
             onRegisterReset={handlePreviewLayoutResetRegistration}
+            onResetLayout={handleResetWorkbenchLayout}
           />
         </div>
       </div>
