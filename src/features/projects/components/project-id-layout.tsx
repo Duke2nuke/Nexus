@@ -12,7 +12,7 @@ import { Id } from "../../../../convex/_generated/dataModel";
 import type { SelectedCodeContext } from "@/features/editor/extensions/selection-tooltip";
 
 const MIN_SIDEBAR_WIDTH = 112;
-const MIN_MAIN_CONTENT_WIDTH = 240;
+const MIN_MAIN_CONTENT_WIDTH = 360;
 const MAX_SIDEBAR_WIDTH = 800;
 const DEFAULT_CONVERSATION_SIDEBAR_WIDTH = 400;
 const DEFAULT_MAIN_SIZE = 1000;
