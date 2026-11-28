@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Allotment } from "allotment";
 import { FileIcon } from "@react-symbols/icons/utils";
 import { FileTextIcon, SearchIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { EditorView } from "@/features/editor/components/editor-view";
@@ -13,6 +14,7 @@ import { useProject } from "@/features/projects/hooks/use-projects";
 import { useSelectedProjectStore } from "../store/use-selected-project-store";
 import { getFilePath } from "@/features/preview/utils/file-tree";
 import { usePreviewRestartStore } from "@/features/preview/store/use-preview-restart-store";
+
 import {
   searchFilesByContent,
 } from "../utils/content-search";
@@ -32,8 +34,10 @@ import { PreviewView } from "./preview-view";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { ExportPopover } from "./export-popover";
 import type { SelectedCodeContext } from "@/features/editor/extensions/selection-tooltip";
+import { useAccessibleAllotment } from "@/features/projects/hooks/use-accessible-allotment";
 
-const MIN_SIDEBAR_WIDTH = 200;
+const MIN_SIDEBAR_WIDTH = 112;
+const MIN_EDITOR_WIDTH = 240;
 const MAX_SIDEBAR_WIDTH = 800;
 const DEFAULT_SIDEBAR_WIDTH = 350;
 const DEFAULT_MAIN_SIZE = 1000;
@@ -73,11 +77,13 @@ export const ProjectIdView = ({
   projectId,
   conversationId,
   onSelectedCode,
+  onResetWorkbenchLayout,
   mobileSurface,
 }: {
   projectId: Id<"projects">;
   conversationId?: Id<"conversations">;
   onSelectedCode?: (context: SelectedCodeContext) => void;
+  onResetWorkbenchLayout?: () => void;
   mobileSurface?: "explorer" | "editor" | "preview" | "terminal" | "chat";
 }) => {
   const [activeView, setActiveView] = useState<"editor" | "preview">("editor");
@@ -86,6 +92,21 @@ export const ProjectIdView = ({
   const [searchMode, setSearchMode] = useState<"path" | "content">("path");
   const [prevProjectId, setPrevProjectId] = useState(projectId);
   const [isPending, startTransition] = useTransition();
+
+  const editorLayout = useAccessibleAllotment({
+    label: "Resize file explorer",
+    minSizes: [MIN_SIDEBAR_WIDTH, MIN_EDITOR_WIDTH],
+    defaultSizes: [DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE],
+  });
+  const previewLayoutResetRef = useRef<(() => void) | null>(null);
+  const handlePreviewLayoutResetRegistration = useCallback((reset: (() => void) | null) => {
+    previewLayoutResetRef.current = reset;
+  }, []);
+  const handleResetWorkbenchLayout = useCallback(() => {
+    onResetWorkbenchLayout?.();
+    editorLayout.allotmentRef.current?.reset();
+    previewLayoutResetRef.current?.();
+  }, [editorLayout.allotmentRef, onResetWorkbenchLayout]);
 
   const editorTabRef = useRef<HTMLDivElement | null>(null);
   const previewTabRef = useRef<HTMLDivElement | null>(null);
@@ -316,63 +337,73 @@ export const ProjectIdView = ({
         </div>
       ) : (
         <>
-      <nav role="tablist" aria-label="Project views" className="h-8.75 flex items-center bg-sidebar border-b">
-        <Tab
-          label="Code"
-          isActive={activeView === "editor"}
-          onClick={() => setActiveView("editor")}
-          tabRef={(el) => {
-            editorTabRef.current = el;
-          }}
-          onKeyDown={(e) => handleKeyDown(e, "editor")}
-        />
-        <Tab
-          label="Preview"
-          isActive={activeView === "preview"}
-          onClick={() => setActiveView("preview")}
-          tabRef={(el) => {
-            previewTabRef.current = el;
-          }}
-          onKeyDown={(e) => handleKeyDown(e, "preview")}
-        />
-        <div className="flex-1 flex justify-end h-full">
-          <ExportPopover projectId={projectId} />
-        </div>
-      </nav>
-      <div className="flex-1 relative">
-        <div
-          className={cn(
-            "absolute inset-0",
-            activeView === "editor" ? "visible" : "invisible",
-          )}
-        >
-          <Allotment defaultSizes={[DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE]}>
-            <Allotment.Pane
-              snap
-              minSize={MIN_SIDEBAR_WIDTH}
-              maxSize={MAX_SIDEBAR_WIDTH}
-              preferredSize={DEFAULT_SIDEBAR_WIDTH}
-            >
-              <FileExplorer projectId={projectId} />
-            </Allotment.Pane>
-            <Allotment.Pane>
-              <EditorView
-                projectId={projectId}
-                conversationId={conversationId}
-                onSelectedCode={onSelectedCode}
-              />
-            </Allotment.Pane>
-          </Allotment>
-        </div>
-        <div
-          className={cn(
-            "absolute inset-0",
-            activeView === "preview" ? "visible" : "invisible",
-          )}
-        >
-          <PreviewView projectId={projectId} />
-        </div>
-      </div>
+                <nav role="tablist" aria-label="Project views" className="h-8.75 flex items-center bg-sidebar border-b">
+                  <Tab
+                    label="Code"
+                    isActive={activeView === "editor"}
+                    onClick={() => setActiveView("editor")}
+                    tabRef={(el) => {
+                      editorTabRef.current = el;
+                    }}
+                    onKeyDown={(e) => handleKeyDown(e, "editor")}
+                  />
+                  <Tab
+                    label="Preview"
+                    isActive={activeView === "preview"}
+                    onClick={() => setActiveView("preview")}
+                    tabRef={(el) => {
+                      previewTabRef.current = el;
+                    }}
+                    onKeyDown={(e) => handleKeyDown(e, "preview")}
+                  />
+                  <div className="flex-1 flex justify-end h-full">
+                    <ExportPopover projectId={projectId} />
+                  </div>
+                </nav>
+                <div className="flex-1 relative">
+                  <div
+                    ref={editorLayout.containerRef}
+                    className={cn(
+                      "absolute inset-0 min-w-0",
+                      activeView === "editor" ? "visible" : "invisible",
+                    )}
+                  >
+                    <Allotment
+                      ref={editorLayout.allotmentRef}
+                      onChange={editorLayout.onChange}
+                      className="h-full w-full min-w-0"
+                      defaultSizes={[DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE]}
+                    >
+                      <Allotment.Pane
+                        snap
+                        minSize={MIN_SIDEBAR_WIDTH}
+                        maxSize={MAX_SIDEBAR_WIDTH}
+                        preferredSize={DEFAULT_SIDEBAR_WIDTH}
+                      >
+                        <FileExplorer projectId={projectId} />
+                      </Allotment.Pane>
+                      <Allotment.Pane minSize={MIN_EDITOR_WIDTH}>
+                        <EditorView
+                          projectId={projectId}
+                          conversationId={conversationId}
+                          onSelectedCode={onSelectedCode}
+                        />
+                      </Allotment.Pane>
+                    </Allotment>
+                  </div>
+                  <div
+                    className={cn(
+                      "absolute inset-0",
+                      activeView === "preview" ? "visible" : "invisible",
+                    )}
+                  >
+                    <PreviewView
+                      projectId={projectId}
+                      onRegisterReset={handlePreviewLayoutResetRegistration}
+                      onResetLayout={handleResetWorkbenchLayout}
+                    />
+                  </div>
+                </div>
         </>
       )}
 
@@ -456,6 +487,20 @@ export const ProjectIdView = ({
           }}
         />
         <CommandList>
+          <CommandGroup heading="Actions">
+            <CommandItem
+              value="restart preview reload webcontainer"
+              disabled={isPreviewRestarting || !isPreviewRestartAvailable}
+              onSelect={handleRestartPreview}
+            >
+              {isPreviewRestarting
+                ? "Restarting Preview..."
+                : isPreviewRestartAvailable
+                  ? "Restart Preview"
+                  : "Restart Preview (Unavailable)"}
+            </CommandItem>
+          </CommandGroup>
+          <CommandSeparator />
           {isPending ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Searching...

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Group, Panel, Separator, useGroupRef } from "react-resizable-panels";
 import {
   Loader2Icon,
   TerminalSquareIcon,
@@ -28,14 +28,29 @@ import { Id } from "../../../../convex/_generated/dataModel";
 
 export const PreviewView = ({
   projectId,
+  onRegisterReset,
+  onResetLayout,
   mobileSurface,
 }: {
   projectId: Id<"projects">;
+  onRegisterReset?: (reset: (() => void) | null) => void;
+  onResetLayout?: () => void;
   mobileSurface?: "preview" | "terminal" | null;
 }) => {
   const project = useProject(projectId);
   const [showTerminal, setShowTerminal] = useState(true);
   const clearTerminalRef = useRef<(() => void) | null>(null);
+  const previewPanelsRef = useGroupRef();
+  const resetPreviewLayout = useCallback(() => {
+    previewPanelsRef.current?.setLayout(
+      showTerminal ? { preview: 65, terminal: 35 } : { preview: 100 },
+    );
+  }, [previewPanelsRef, showTerminal]);
+
+  useEffect(() => {
+    onRegisterReset?.(resetPreviewLayout);
+    return () => onRegisterReset?.(null);
+  }, [onRegisterReset, resetPreviewLayout]);
 
   const {
     status,
@@ -173,7 +188,7 @@ export const PreviewView = ({
           )}
         </div>
 
-{mobileSurface == null && (
+        {mobileSurface == null && (
           <Button
             size="sm"
             variant="ghost"
@@ -188,6 +203,7 @@ export const PreviewView = ({
           projectId={projectId}
           initialValues={project?.settings}
           onSave={restart}
+          onResetLayout={onResetLayout}
         />
       </div>
 
@@ -219,44 +235,50 @@ export const PreviewView = ({
       )}
 
       <div className="flex-1 min-h-0">
-        <Group orientation="vertical" className="h-full w-full min-h-0">
+        <Group
+          groupRef={previewPanelsRef}
+          orientation="vertical"
+          className="h-full w-full min-h-0"
+        >
           {showPreviewPanel && (
             <Panel
+              id="preview"
               defaultSize={mobileSurface === "preview" || !showTerminalPanel ? "100%" : "65%"}
               minSize="120px"
               className="min-h-0"
             >
-            {error && (
-              <div className="size-full flex items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
-                  <AlertTriangleIcon className="size-6" />
-                  <p className="text-sm font-medium">{error}</p>
-                  <Button size="sm" variant="outline" onClick={restart}>
-                    <RefreshCwIcon className="size-4" />
-                    Restart
-                  </Button>
+              {error && (
+                <div className="size-full flex items-center justify-center text-muted-foreground">
+                  <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
+                    <AlertTriangleIcon className="size-6" />
+                    <p className="text-sm font-medium">{error}</p>
+                    <Button size="sm" variant="outline" onClick={restart}>
+                      <RefreshCwIcon className="size-4" />
+                      Restart
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {isLoading && !error && (
-              <div className="size-full flex items-center justify-center text-muted-foreground">
-                <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
-                  <Loader2Icon className="size-6 animate-spin" />
-                  <p className="text-sm font-medium">Installing...</p>
+              )}
+  
+              {isLoading && !error && (
+                <div className="size-full flex items-center justify-center text-muted-foreground">
+                  <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
+                    <Loader2Icon className="size-6 animate-spin" />
+                    <p className="text-sm font-medium">Installing...</p>
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {previewUrl && (
-              <iframe
-                src={previewUrl}
-                className="size-full border-0"
-                title="Preview"
-              />
-            )}
+              )}
+  
+              {previewUrl && (
+                <iframe
+                  src={previewUrl}
+                  className="size-full border-0"
+                  title="Preview"
+                />
+              )}
             </Panel>
           )}
+
           {mobileSurface == null && showTerminalPanel && (
             <Separator
               aria-label="Resize preview and terminal"
@@ -269,6 +291,7 @@ export const PreviewView = ({
           )}
           {showTerminalPanel && (
             <Panel
+              id="terminal"
               defaultSize={mobileSurface === "terminal" ? "100%" : "35%"}
               minSize="100px"
               maxSize={mobileSurface === "terminal" ? undefined : "500px"}

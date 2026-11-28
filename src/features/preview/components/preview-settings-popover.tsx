@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { SettingsIcon } from "lucide-react";
+import { RotateCcwIcon, SettingsIcon } from "lucide-react";
 
 import { useUpdateProjectSettings } from "@/features/projects/hooks/use-projects";
 
@@ -114,12 +114,14 @@ interface PreviewSettingsPopoverProps {
   projectId: Id<"projects">;
   initialValues?: Doc<"projects">["settings"];
   onSave?: () => void;
+  onResetLayout?: () => void;
 }
 
 export const PreviewSettingsPopover = ({
   projectId,
   initialValues,
   onSave,
+  onResetLayout,
 }: PreviewSettingsPopoverProps) => {
   const [open, setOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -206,6 +208,7 @@ export const PreviewSettingsPopover = ({
           variant="ghost"
           className="h-full rounded-none"
           title="Preview settings"
+          aria-label="Preview settings"
         >
           <SettingsIcon className="size-3" />
         </Button>
@@ -226,6 +229,18 @@ export const PreviewSettingsPopover = ({
                 Configure runtime commands and environment variables.
               </p>
             </div>
+            {onResetLayout && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={onResetLayout}
+              >
+                <RotateCcwIcon className="size-3" />
+                Reset workbench layout
+              </Button>
+            )}
             <form.Field name="installCommand">
               {(field) => (
                 <Field>
@@ -290,15 +305,13 @@ export const PreviewSettingsPopover = ({
                 );
               }}
             </form.Field>
-            <form.Subscribe
-              selector={(state) => [state.canSubmit, state.isSubmitting]}
-            >
-              {([canSubmit, isSubmitting]) => (
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
                 <Button
                   type="submit"
                   size="sm"
                   className="w-full"
-                  disabled={!canSubmit || isSubmitting}
+                  disabled={isSubmitting}
                 >
                   {isSubmitting ? "Saving..." : "Save Changes"}
                 </Button>

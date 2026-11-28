@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { getLanguageExtension } from "@/features/editor/extensions/language-extension";
+import {
+  getLanguageExtension,
+  getLanguageName,
+} from "@/features/editor/extensions/language-extension";
 
 describe("getLanguageExtension", () => {
   it("should return an extension for JavaScript files", () => {
@@ -55,5 +58,27 @@ describe("getLanguageExtension", () => {
     expect(getLanguageExtension("Dockerfile")).toEqual([]);
     expect(getLanguageExtension("archive.tar.gz")).toEqual([]);
     expect(getLanguageExtension("plain-text")).toEqual([]);
+  });
+});
+
+describe("getLanguageName", () => {
+  it.each([
+    ["app.js", "JavaScript"],
+    ["component.jsx", "JavaScript"],
+    ["index.ts", "TypeScript"],
+    ["App.tsx", "TypeScript"],
+    ["index.html", "HTML"],
+    ["styles.css", "CSS"],
+    ["config.json", "JSON"],
+    ["README.md", "Markdown"],
+    ["docs.mdx", "Markdown"],
+    ["script.py", "Python"],
+  ])("resolves %s to %s", (filename, expected) => {
+    expect(getLanguageName(filename)).toBe(expected);
+  });
+
+  it("uses Plain Text for unknown extensions and extensionless files", () => {
+    expect(getLanguageName("notes.unknown")).toBe("Plain Text");
+    expect(getLanguageName("Dockerfile")).toBe("Plain Text");
   });
 });

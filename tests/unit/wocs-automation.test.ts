@@ -9,6 +9,7 @@ import {
   extractLinkedIssueNumbers,
   isValidGitHubUsername,
   mergeLabelsSafely,
+  parseSlashCommand,
 } from '../../.github/scripts/wocs/utils.mjs';
 
 function createMockClient(overrides = {}) {
@@ -42,6 +43,15 @@ describe('WOCS Utils', () => {
   it('extracts linked issue numbers from Closes/Fixes/Resolves', () => {
     expect(extractLinkedIssueNumbers('Closes #12, fixes #34 and Resolves #12')).toEqual([12, 34]);
     expect(extractLinkedIssueNumbers('No linked issue here')).toEqual([]);
+    expect(extractLinkedIssueNumbers('Fixes #0 and closes #-5 and resolves #invalid')).toEqual([]);
+  });
+
+  it('strictly parses slash commands and rejects malformed prefixes', () => {
+    expect(parseSlashCommand('/claim')).toBe('claim');
+    expect(parseSlashCommand('/unclaim')).toBe('unclaim');
+    expect(parseSlashCommand('/claimplease')).toBeNull();
+    expect(parseSlashCommand('/unclaim-all')).toBeNull();
+    expect(parseSlashCommand('Please /claim this')).toBeNull();
   });
 
   it('never invents difficulty labels during label merge', () => {

@@ -33,16 +33,37 @@ describe("PreviewSettingsPopover", () => {
     mockUpdateSettings.mockResolvedValue(undefined);
   });
 
-  const renderSettings = (projectId = projectOne, initialValues = values, onSave = vi.fn()) =>
+  const renderSettings = (
+    projectId = projectOne,
+    initialValues = values,
+    onSave = vi.fn(),
+    onResetLayout?: () => void,
+  ) =>
     render(
       <PreviewSettingsPopover
         projectId={projectId}
         initialValues={initialValues}
         onSave={onSave}
+        onResetLayout={onResetLayout}
       />,
     );
 
-  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  const submit = () => {
+    const form = screen.getByLabelText("Install Command").closest("form");
+    if (!form) throw new Error("Preview settings form was not found");
+    fireEvent.submit(form);
+  };
+
+
+  it("exposes a separate workbench layout reset action", () => {
+    const onResetLayout = vi.fn();
+    renderSettings(projectOne, values, vi.fn(), onResetLayout);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset workbench layout" }));
+
+    expect(onResetLayout).toHaveBeenCalledTimes(1);
+    expect(mockUpdateSettings).not.toHaveBeenCalled();
+  });
 
   it("saves all settings with the project identity captured at submission time", async () => {
     const onSave = vi.fn();
@@ -90,6 +111,7 @@ describe("PreviewSettingsPopover", () => {
 
     fireEvent.change(screen.getByLabelText("Install Command"), { target: { value: "old install" } });
     submit();
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1));
     rerender(
       <PreviewSettingsPopover
         projectId={projectTwo}
@@ -103,12 +125,19 @@ describe("PreviewSettingsPopover", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("prevents overlapping submissions while a save is pending", () => {
+  it("prevents overlapping submissions while a save is pending", async () => {
     mockUpdateSettings.mockReturnValue(new Promise(() => {}));
     renderSettings();
 
-    submit();
-    submit();
+    const form = document.querySelector("form");
+    expect(form).not.toBeNull();
+
+    fireEvent.submit(form!);
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1));
+
+    // Submit directly while the first request is pending; the submit button is
+    // intentionally disabled and should not be clicked a second time.
+    fireEvent.submit(form!);
 
     expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();

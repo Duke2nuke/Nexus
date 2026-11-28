@@ -7,6 +7,7 @@ import { useFile, useUpdateFile } from "@/features/projects/hooks/use-files";
 import { CodeEditor, type CursorPosition } from "./code-editor";
 import { useEditor } from "../hooks/use-editor";
 import { useEditorPreferences } from "../hooks/use-editor-preferences";
+import { getLanguageName } from "../extensions/language-extension";
 import { TopNavigation } from "./top-navigation";
 import { FileBreadcrumbs } from "./file-breadcrumbs";
 import { Id } from "../../../../convex/_generated/dataModel";
@@ -96,6 +97,31 @@ export const EditorView = ({
   const saveError = activeTabData?.saveError ?? null;
   const hasConflict = activeTabData?.hasConflict ?? false;
 
+  const languageName =
+    activeFile && !activeFile.storageId
+      ? getLanguageName(activeFile.name)
+      : null;
+  const saveStatus = hasConflict
+    ? "Conflict"
+    : isSaving
+      ? "Saving"
+      : saveError
+        ? "Save failed"
+        : isDirty
+          ? "Unsaved"
+          : activeFile
+            ? "Saved"
+            : null;
+  const saveStatusClass = hasConflict
+    ? "text-amber-500"
+    : isSaving
+      ? "text-blue-500"
+      : saveError
+        ? "text-red-500"
+        : isDirty
+          ? "text-amber-500"
+          : "text-emerald-500";
+
   // Immediate save implementation (used by debounce and manual shortcut Ctrl+S / Cmd+S)
   const performSave = useCallback(
     async (fileId: Id<"files">) => {
@@ -163,8 +189,31 @@ export const EditorView = ({
         <TopNavigation projectId={projectId} />
       </div>
       <div className="flex items-center justify-between border-b px-2 py-0.5 text-xs text-muted-foreground bg-muted/20">
-        <div className="flex items-center">
+        <div className="flex min-w-0 items-center gap-3">
           {activeTabId && <FileBreadcrumbs projectId={projectId} />}
+          {languageName && saveStatus && (
+            <div
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              data-testid="editor-language-save-status"
+              title={saveError ?? undefined}
+              className="flex shrink-0 items-center gap-1.5"
+            >
+              <span>{languageName}</span>
+              <span aria-hidden="true">·</span>
+              <span className={saveStatusClass}>
+                {saveStatus === "Saved" && <CheckIcon className="mr-1 inline size-3" />}
+                {saveStatus === "Saving" && <RefreshCwIcon className="mr-1 inline size-3 animate-spin" />}
+                {saveStatus === "Conflict" && <AlertTriangleIcon className="mr-1 inline size-3" />}
+                {saveStatus === "Saving"
+                  ? "Saving..."
+                  : saveError
+                    ? `Save failed: ${saveError}`
+                    : saveStatus}
+              </span>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 pr-2">
           <Button
@@ -211,26 +260,6 @@ export const EditorView = ({
             <SaveIcon className="size-3" />
             <span>Save</span>
           </Button>
-          {isSaving && (
-            <span className="flex items-center gap-1 text-blue-500">
-              <RefreshCwIcon className="size-3 animate-spin" /> Saving...
-            </span>
-          )}
-          {!isSaving && saveError && (
-            <span className="flex items-center gap-1 text-red-500 font-medium">
-              <AlertTriangleIcon className="size-3" /> Save failed: {saveError}
-            </span>
-          )}
-          {!isSaving && !saveError && isDirty && (
-            <span className="flex items-center gap-1 text-amber-500">
-              <span className="size-1.5 rounded-full bg-amber-500" /> Unsaved changes
-            </span>
-          )}
-          {!isSaving && !saveError && !isDirty && activeFile && (
-            <span className="flex items-center gap-1 text-emerald-500">
-              <CheckIcon className="size-3" /> Saved
-            </span>
-          )}
           {isActiveFileText && (
             <span className="text-muted-foreground select-none" data-testid="editor-cursor-position">
               Ln {cursorPosition.line}, Col {cursorPosition.column}

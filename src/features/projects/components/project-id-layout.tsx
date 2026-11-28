@@ -1,9 +1,6 @@
 "use client";
 
 import { Allotment } from "allotment";
-import { cloneElement, isValidElement, useCallback, useEffect, useState } from "react";
-
-import { ConversationSidebar } from "@/features/conversations/components/conversation-sidebar";
 import {
   Code2Icon,
   EyeIcon,
@@ -11,12 +8,18 @@ import {
   MessageSquareIcon,
   TerminalSquareIcon,
 } from "lucide-react";
+import { cloneElement, isValidElement, useCallback, useEffect, useState } from "react";
+
+import { useAccessibleAllotment } from "@/features/projects/hooks/use-accessible-allotment";
+
+import { ConversationSidebar } from "@/features/conversations/components/conversation-sidebar";
 
 import { Navbar } from "./navbar";
 import { Id } from "../../../../convex/_generated/dataModel";
 import type { SelectedCodeContext } from "@/features/editor/extensions/selection-tooltip";
 
-const MIN_SIDEBAR_WIDTH = 200;
+const MIN_SIDEBAR_WIDTH = 112;
+const MIN_MAIN_CONTENT_WIDTH = 360;
 const MAX_SIDEBAR_WIDTH = 800;
 const DEFAULT_CONVERSATION_SIDEBAR_WIDTH = 400;
 const DEFAULT_MAIN_SIZE = 1000;
@@ -57,33 +60,7 @@ export const ProjectIdLayout = ({
 
     syncLayout();
     mediaQuery.addEventListener("change", syncLayout);
-    return () => mediaQuery.removeEventListener("change", syncLayout);
-  }, []);
-
-  const handleSelectedCode = useCallback((context: SelectedCodeContext) => {
-    if (context.projectId !== projectId) return;
-    setSelectedCodeContext({
-      ...context,
-      conversationId:
-        context.conversationId ?? activeConversationId ?? undefined,
-    });
-  }, [projectId, activeConversationId]);
-
-  const childWithChatBridge = isValidElement<{
-    projectId: Id<"projects">;
-    conversationId?: Id<"conversations">;
-    onSelectedCode?: (context: SelectedCodeContext) => void;
-    mobileSurface?: MobileWorkbenchSurface;
-  }>(children)
-    ? cloneElement(children, {
-        projectId,
-        conversationId: activeConversationId ?? undefined,
-        onSelectedCode: handleSelectedCode,
-        mobileSurface: isMobileLayout ? activeMobileSurface : undefined,
-      })
-    : children;
-
-  return (
+    return (
     <div className="w-full h-screen min-w-0 flex flex-col overflow-hidden">
       <Navbar projectId={projectId} />
       {isMobileLayout && (
@@ -135,9 +112,14 @@ export const ProjectIdLayout = ({
             </div>
           </div>
         ) : (
-          <div className="h-full min-h-0 min-w-0 flex overflow-hidden">
+          <div
+            ref={workbenchLayout.containerRef}
+            className="h-full min-h-0 min-w-0 flex overflow-hidden"
+          >
             <Allotment
-              className="flex-1"
+              ref={workbenchLayout.allotmentRef}
+              onChange={workbenchLayout.onChange}
+              className="flex-1 min-w-0"
               defaultSizes={[
                 DEFAULT_CONVERSATION_SIDEBAR_WIDTH,
                 DEFAULT_MAIN_SIZE,
@@ -156,7 +138,7 @@ export const ProjectIdLayout = ({
                   onActiveConversationChange={setActiveConversationId}
                 />
               </Allotment.Pane>
-              <Allotment.Pane>
+              <Allotment.Pane minSize={MIN_MAIN_CONTENT_WIDTH}>
                 {childWithChatBridge}
               </Allotment.Pane>
             </Allotment>

@@ -14,6 +14,7 @@ let mockResizeObserverCallback: (() => void) | null = null;
 const mockAnimationFrames = new Map<number, FrameRequestCallback>();
 let mockAnimationFrameId = 0;
 const mockOnDataFn = vi.fn(() => ({ dispose: vi.fn() }));
+const mockSetPreviewLayout = vi.fn();
 
 const flushAnimationFrames = () => {
   const callbacks = Array.from(mockAnimationFrames.values());
@@ -75,6 +76,10 @@ vi.mock("react-resizable-panels", () => ({
   Separator: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
     <div role="separator" tabIndex={0} {...props}>{children}</div>
   ),
+  useGroupRef: () => React.useRef({
+    getLayout: () => ({ preview: 65, terminal: 35 }),
+    setLayout: mockSetPreviewLayout,
+  }),
 }));
 
 vi.mock("@/features/preview/components/preview-settings-popover", () => ({
@@ -214,6 +219,23 @@ describe("Issue #47 — Accessible Clear-Terminal Control", () => {
 
     const separator = screen.getByRole("separator", { name: "Resize preview and terminal" });
     expect(separator.getAttribute("tabindex")).toBe("0");
+  });
+
+
+  it("registers an imperative reset for the preview and terminal split", () => {
+    let resetLayout: (() => void) | null = null;
+    render(
+      <PreviewView
+        projectId={"proj_1" as Id<"projects">}
+        onRegisterReset={(reset) => {
+          resetLayout = reset;
+        }}
+      />,
+    );
+
+    expect(resetLayout).toBeTypeOf("function");
+    act(() => resetLayout?.());
+    expect(mockSetPreviewLayout).toHaveBeenCalledWith({ preview: 65, terminal: 35 });
   });
 
   it("keeps terminal actions reachable in a wrapping toolbar", () => {
