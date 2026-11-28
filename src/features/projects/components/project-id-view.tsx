@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Allotment } from "allotment";
 import { FileIcon } from "@react-symbols/icons/utils";
-import { FileTextIcon, SearchIcon } from "lucide-react";
+import { FileTextIcon, RotateCcwIcon, SearchIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { cn } from "@/lib/utils";
 import { EditorView } from "@/features/editor/components/editor-view";
@@ -32,8 +34,10 @@ import { PreviewView } from "./preview-view";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { ExportPopover } from "./export-popover";
 import type { SelectedCodeContext } from "@/features/editor/extensions/selection-tooltip";
+import { useAccessibleAllotment } from "@/features/projects/hooks/use-accessible-allotment";
 
-const MIN_SIDEBAR_WIDTH = 200;
+const MIN_SIDEBAR_WIDTH = 112;
+const MIN_EDITOR_WIDTH = 240;
 const MAX_SIDEBAR_WIDTH = 800;
 const DEFAULT_SIDEBAR_WIDTH = 350;
 const DEFAULT_MAIN_SIZE = 1000;
@@ -73,10 +77,12 @@ export const ProjectIdView = ({
   projectId,
   conversationId,
   onSelectedCode,
+  onResetWorkbenchLayout,
 }: {
   projectId: Id<"projects">;
   conversationId?: Id<"conversations">;
   onSelectedCode?: (context: SelectedCodeContext) => void;
+  onResetWorkbenchLayout?: () => void;
 }) => {
   const [activeView, setActiveView] = useState<"editor" | "preview">("editor");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -84,6 +90,21 @@ export const ProjectIdView = ({
   const [searchMode, setSearchMode] = useState<"path" | "content">("path");
   const [prevProjectId, setPrevProjectId] = useState(projectId);
   const [isPending, startTransition] = useTransition();
+
+  const editorLayout = useAccessibleAllotment({
+    label: "Resize file explorer",
+    minSizes: [MIN_SIDEBAR_WIDTH, MIN_EDITOR_WIDTH],
+    defaultSizes: [DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE],
+  });
+  const previewLayoutResetRef = useRef<(() => void) | null>(null);
+  const handlePreviewLayoutResetRegistration = useCallback((reset: (() => void) | null) => {
+    previewLayoutResetRef.current = reset;
+  }, []);
+  const handleResetWorkbenchLayout = useCallback(() => {
+    onResetWorkbenchLayout?.();
+    editorLayout.allotmentRef.current?.reset();
+    previewLayoutResetRef.current?.();
+  }, [editorLayout.allotmentRef, onResetWorkbenchLayout]);
 
   const editorTabRef = useRef<HTMLDivElement | null>(null);
   const previewTabRef = useRef<HTMLDivElement | null>(null);
@@ -294,17 +315,33 @@ export const ProjectIdView = ({
           onKeyDown={(e) => handleKeyDown(e, "preview")}
         />
         <div className="flex-1 flex justify-end h-full">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-full rounded-none"
+            onClick={handleResetWorkbenchLayout}
+            aria-label="Reset workbench layout"
+            title="Reset workbench layout"
+          >
+            <RotateCcwIcon className="size-3" />
+          </Button>
           <ExportPopover projectId={projectId} />
         </div>
       </nav>
       <div className="flex-1 relative">
         <div
+          ref={editorLayout.containerRef}
           className={cn(
-            "absolute inset-0",
+            "absolute inset-0 min-w-0",
             activeView === "editor" ? "visible" : "invisible",
           )}
         >
-          <Allotment defaultSizes={[DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE]}>
+          <Allotment
+            ref={editorLayout.allotmentRef}
+            onChange={editorLayout.onChange}
+            className="h-full w-full min-w-0"
+            defaultSizes={[DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE]}
+          >
             <Allotment.Pane
               snap
               minSize={MIN_SIDEBAR_WIDTH}
@@ -313,7 +350,7 @@ export const ProjectIdView = ({
             >
               <FileExplorer projectId={projectId} />
             </Allotment.Pane>
-            <Allotment.Pane>
+            <Allotment.Pane minSize={MIN_EDITOR_WIDTH}>
               <EditorView
                 projectId={projectId}
                 conversationId={conversationId}
@@ -328,7 +365,10 @@ export const ProjectIdView = ({
             activeView === "preview" ? "visible" : "invisible",
           )}
         >
-          <PreviewView projectId={projectId} />
+          <PreviewView
+            projectId={projectId}
+            onRegisterReset={handlePreviewLayoutResetRegistration}
+          />
         </div>
       </div>
 
