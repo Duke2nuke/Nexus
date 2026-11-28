@@ -9,10 +9,11 @@ import {
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
+  type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input";
 
 const renderComposer = (
-  onSubmit: (message: { text: string; files: never[] }) => void | Promise<void>,
+  onSubmit: (message: PromptInputMessage) => void | Promise<void>,
 ) =>
   render(
     <PromptInput onSubmit={onSubmit}>
@@ -68,11 +69,11 @@ describe("conversation prompt composer", () => {
     fireEvent.submit(textarea.closest("form")!);
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("button", { name: "Sending message" })).toBeDisabled();
+    expect((screen.getByRole("button", { name: "Sending message" }) as HTMLButtonElement).disabled).toBe(true);
 
     resolveSubmit();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled(),
+      expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(false),
     );
   });
 
@@ -81,7 +82,7 @@ describe("conversation prompt composer", () => {
     render(<PromptInputSubmit status="streaming" onStop={onStop} />);
 
     const cancelButton = screen.getByRole("button", { name: "Cancel request" });
-    expect(cancelButton).toBeEnabled();
+    expect((cancelButton as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(cancelButton);
     expect(onStop).toHaveBeenCalledTimes(1);
   });
