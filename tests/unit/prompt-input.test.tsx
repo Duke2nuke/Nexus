@@ -5,10 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   PromptInput,
+  PromptInputAttachmentButton,
   PromptInputBody,
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
+  PromptInputTools,
+  PromptInputVoiceButton,
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input";
 
@@ -21,6 +24,10 @@ const renderComposer = (
         <PromptInputTextarea name="message" aria-label="Message" />
       </PromptInputBody>
       <PromptInputFooter>
+        <PromptInputTools>
+          <PromptInputAttachmentButton />
+          <PromptInputVoiceButton onTranscript={() => undefined} />
+        </PromptInputTools>
         <PromptInputSubmit />
       </PromptInputFooter>
     </PromptInput>,
@@ -75,6 +82,29 @@ describe("conversation prompt composer", () => {
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(false),
     );
+  });
+
+  it("keeps attachment and voice controls distinctly labeled", () => {
+    renderComposer(vi.fn());
+
+    expect(screen.getByRole("button", { name: "Attach files" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Voice input unavailable" }),
+    ).toBeTruthy();
+  });
+
+  it("preserves Enter and Shift+Enter keyboard behavior", async () => {
+    const onSubmit = vi.fn();
+    renderComposer(onSubmit);
+    const textarea = screen.getByRole("textbox", { name: "Message" });
+
+    fireEvent.change(textarea, { target: { value: "Keyboard submission" } });
+    fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].text).toBe("Keyboard submission");
   });
 
   it("exposes an accessible cancel action while a request is streaming", () => {
