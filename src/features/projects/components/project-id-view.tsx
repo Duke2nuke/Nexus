@@ -296,7 +296,7 @@ export const ProjectIdView = ({
   };
 
   return (
-    <div className="h-full min-w-0 flex flex-col overflow-hidden">
+    <div ref={editorLayout.containerRef} className="h-full min-w-0 flex flex-col overflow-hidden">
       {mobileSurface !== undefined ? (
         <div
           data-testid="mobile-workbench-surfaces"
@@ -362,7 +362,6 @@ export const ProjectIdView = ({
                 </nav>
                 <div className="flex-1 relative">
                   <div
-                    ref={editorLayout.containerRef}
                     className={cn(
                       "absolute inset-0 min-w-0",
                       activeView === "editor" ? "visible" : "invisible",
