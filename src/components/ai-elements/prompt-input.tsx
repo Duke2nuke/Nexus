@@ -44,8 +44,10 @@ import type { ChatStatus, FileUIPart, SourceDocumentUIPart } from "ai";
 import {
   CornerDownLeftIcon,
   ImageIcon,
+  MicIcon,
   Monitor,
   PlusIcon,
+  PaperclipIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react";
@@ -371,6 +373,7 @@ export const PromptInputProvider = ({
 // ============================================================================
 
 const LocalAttachmentsContext = createContext<AttachmentsContext | null>(null);
+const PromptInputSubmissionContext = createContext(false);
 
 export const usePromptInputAttachments = () => {
   // Prefer local context (inside PromptInput) as it has validation, fall back to provider
@@ -532,6 +535,8 @@ export const PromptInput = ({
   // Refs
   const inputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
+  const isSubmittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ----- Local attachments (only used when no provider)
   const [items, setItems] = useState<(FileUIPart & { id: string })[]>([]);
@@ -846,6 +851,14 @@ export const PromptInput = ({
     async (event) => {
       event.preventDefault();
 
+      // Lock synchronously before awaiting file conversion or the submit callback.
+      // This also protects keyboard submissions and rapid repeated clicks.
+      if (isSubmittingRef.current) {
+        return;
+      }
+      isSubmittingRef.current = true;
+      setIsSubmitting(true);
+
       const form = event.currentTarget;
       const text = usingProvider
         ? controller.textInput.value
@@ -854,50 +867,41 @@ export const PromptInput = ({
             return (formData.get("message") as string) || "";
           })();
 
-      // Reset form immediately after capturing text to avoid race condition
-      // where user input during async blob conversion would be lost
+      // Reset only after capturing the current draft. Failed sends keep the draft
+      // available for retry by restoring the captured value below.
       if (!usingProvider) {
         form.reset();
       }
 
       try {
-        // Convert blob URLs to data URLs asynchronously
         const convertedFiles: FileUIPart[] = await Promise.all(
           files.map(async ({ id: _id, ...item }) => {
             if (item.url?.startsWith("blob:")) {
               const dataUrl = await convertBlobUrlToDataUrl(item.url);
-              // If conversion failed, keep the original blob URL
-              return {
-                ...item,
-                url: dataUrl ?? item.url,
-              };
+              return { ...item, url: dataUrl ?? item.url };
             }
             return item;
           })
         );
 
-        const result = onSubmit({ files: convertedFiles, text }, event);
-
-        // Handle both sync and async onSubmit
-        if (result instanceof Promise) {
-          try {
-            await result;
-            clear();
-            if (usingProvider) {
-              controller.textInput.clear();
-            }
-          } catch {
-            // Don't clear on error - user may want to retry
-          }
-        } else {
-          // Sync function completed without throwing, clear inputs
-          clear();
-          if (usingProvider) {
-            controller.textInput.clear();
-          }
+        await onSubmit({ files: convertedFiles, text }, event);
+        clear();
+        if (usingProvider) {
+          controller.textInput.clear();
         }
       } catch {
-        // Don't clear on error - user may want to retry
+        // Preserve the user's draft and attachments when submission fails.
+        if (usingProvider) {
+          controller.textInput.setInput(text);
+        } else {
+          const textarea = form.elements.namedItem("message");
+          if (textarea instanceof HTMLTextAreaElement) {
+            textarea.value = text;
+          }
+        }
+      } finally {
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
     [usingProvider, controller, files, onSubmit, clear]
@@ -916,14 +920,16 @@ export const PromptInput = ({
         title="Upload files"
         type="file"
       />
-      <form
-        className={cn("w-full", className)}
-        onSubmit={handleSubmit}
-        ref={formRef}
-        {...props}
-      >
-        <InputGroup className="overflow-hidden rounded-lg!">{children}</InputGroup>
-      </form>
+      <PromptInputSubmissionContext.Provider value={isSubmitting}>
+        <form
+          className={cn("w-full min-w-0", className)}
+          onSubmit={handleSubmit}
+          ref={formRef}
+          {...props}
+        >
+          <InputGroup className="min-w-0 overflow-hidden rounded-lg!">{children}</InputGroup>
+        </form>
+      </PromptInputSubmissionContext.Provider>
     </>
   );
 
@@ -1174,6 +1180,139 @@ export const PromptInputButton = ({
   );
 };
 
+export const PromptInputAttachmentButton = ({
+  className,
+  ...props
+}: PromptInputButtonProps) => {
+  const attachments = usePromptInputAttachments();
+
+  return (
+    <PromptInputButton
+      aria-label="Attach files"
+      title="Attach files"
+      className={cn("shrink-0", className)}
+      onClick={attachments.openFileDialog}
+      {...props}
+    >
+      <PaperclipIcon className="size-4" />
+    </PromptInputButton>
+  );
+};
+
+type BrowserSpeechRecognitionEvent = {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+};
+
+type BrowserSpeechRecognition = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
+const getSpeechRecognitionConstructor = () => {
+  if (typeof window === "undefined") {
+    return undefined;
+  }
+
+  const speechWindow = window as Window & {
+    SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+    webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+  };
+
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+};
+
+export type PromptInputVoiceButtonProps = Omit<
+  PromptInputButtonProps,
+  "onClick"
+> & {
+  onTranscript: (transcript: string) => void;
+};
+
+export const PromptInputVoiceButton = ({
+  className,
+  children,
+  onTranscript,
+  ...props
+}: PromptInputVoiceButtonProps) => {
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const SpeechRecognitionConstructor = getSpeechRecognitionConstructor();
+
+  const handleClick = useCallback(() => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const Recognition = getSpeechRecognitionConstructor();
+    if (!Recognition) {
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        onTranscript(transcript);
+      }
+    };
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+    recognitionRef.current = recognition;
+
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+    }
+  }, [isListening, onTranscript]);
+
+  useEffect(
+    () => () => {
+      recognitionRef.current?.stop();
+    },
+    []
+  );
+
+  const isSupported = Boolean(SpeechRecognitionConstructor);
+
+  return (
+    <PromptInputButton
+      {...props}
+      aria-label={
+        isListening
+          ? "Stop voice input"
+          : isSupported
+            ? "Start voice input"
+            : "Voice input unavailable"
+      }
+      aria-pressed={isListening}
+      className={cn("shrink-0", className)}
+      disabled={!isSupported || props.disabled}
+      onClick={handleClick}
+      title={
+        isListening
+          ? "Stop voice input"
+          : isSupported
+            ? "Start voice input"
+            : "Voice input is not supported by this browser"
+      }
+    >
+      {children ?? <MicIcon className="size-4" />}
+    </PromptInputButton>
+  );
+};
+
 export type PromptInputActionMenuProps = ComponentProps<typeof DropdownMenu>;
 export const PromptInputActionMenu = (props: PromptInputActionMenuProps) => (
   <DropdownMenu {...props} />
@@ -1229,9 +1368,11 @@ export const PromptInputSubmit = ({
   onStop,
   onClick,
   children,
+  disabled,
   ...props
 }: PromptInputSubmitProps) => {
   const isGenerating = status === "submitted" || status === "streaming";
+  const isSubmitting = useContext(PromptInputSubmissionContext);
 
   let Icon = <CornerDownLeftIcon className="size-4" />;
 
@@ -1257,11 +1398,13 @@ export const PromptInputSubmit = ({
 
   return (
     <InputGroupButton
-      aria-label={isGenerating ? "Stop" : "Submit"}
-      className={cn(className)}
+      aria-label={isGenerating ? "Cancel request" : isSubmitting ? "Sending message" : "Send message"}
+      aria-busy={isSubmitting || status === "submitted" || undefined}
+      className={cn("shrink-0", className)}
+      disabled={isGenerating ? !onStop : isSubmitting || disabled}
       onClick={handleClick}
       size={size}
-      type={isGenerating && onStop ? "button" : "submit"}
+      type={isGenerating ? "button" : "submit"}
       variant={variant}
       {...props}
     >
