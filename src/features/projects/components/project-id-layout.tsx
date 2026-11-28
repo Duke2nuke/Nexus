@@ -130,7 +130,7 @@ export const ProjectIdLayout = ({
       )}
       <div ref={workbenchLayout.containerRef} className="flex-1 flex overflow-hidden min-w-0">
         {isMobileLayout ? (
-          <div className="relative h-full min-h-0 min-w-0 overflow-hidden">
+          <div className="relative h-full min-h-0 min-w-0 flex-1 overflow-hidden">
             <div
               hidden={activeMobileSurface === "chat"}
               className="h-full min-w-0 overflow-hidden"
