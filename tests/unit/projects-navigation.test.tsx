@@ -16,6 +16,8 @@ const mockProjectBeta = {
 };
 let mockProjects = [mockProjectAlpha, mockProjectBeta];
 const mockDeleteProject = vi.fn();
+const mockAllotmentReset = vi.hoisted(() => vi.fn());
+const mockAllotmentResize = vi.hoisted(() => vi.fn());
 
 vi.mock("next/link", () => ({
   default: ({
@@ -103,12 +105,28 @@ vi.mock("@/features/projects/components/preview-view", () => ({
 vi.mock("@/features/projects/components/export-popover", () => ({
   ExportPopover: () => null,
 }));
-vi.mock("allotment", () => ({
-  Allotment: Object.assign(
-    ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    { Pane: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
-  ),
-}));
+vi.mock("allotment", async () => {
+  const React = await import("react");
+  const AllotmentComponent = React.forwardRef<
+    { reset: () => void; resize: (sizes: number[]) => void },
+    { children: React.ReactNode; className?: string }
+  >(({ children, className }, ref) => {
+    React.useImperativeHandle(ref, () => ({
+      reset: mockAllotmentReset,
+      resize: mockAllotmentResize,
+    }), []);
+    return (
+      <div className={className} data-testid="allotment">
+        {children}
+        <div className="sash" />
+      </div>
+    );
+  });
+  const Pane = ({ children, minSize }: { children: React.ReactNode; minSize?: number }) => (
+    <div data-testid="allotment-pane" data-min-size={minSize}>{children}</div>
+  );
+  return { Allotment: Object.assign(AllotmentComponent, { Pane }) };
+});
 vi.mock("@/components/ui/command", () => ({
   CommandDialog: () => null,
   CommandEmpty: () => null,
@@ -207,6 +225,27 @@ describe("selected project navigation (Issue #141)", () => {
     await waitFor(() => {
       expect(useSelectedProjectStore.getState().selectedProjectId).toBe(projectId("project_beta"));
     });
+  });
+
+
+  it("keeps the editor split bounded and exposes a one-click layout reset", () => {
+    const onResetWorkbenchLayout = vi.fn();
+    render(
+      <ProjectIdView
+        projectId={projectId("project_beta")}
+        onResetWorkbenchLayout={onResetWorkbenchLayout}
+      />,
+    );
+
+    const minimums = screen
+      .getAllByTestId("allotment-pane")
+      .map((pane) => Number(pane.getAttribute("data-min-size")));
+    expect(minimums).toEqual([112, 240]);
+    expect(minimums.reduce((total, size) => total + size, 0)).toBeLessThanOrEqual(360);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset workbench layout" }));
+    expect(mockAllotmentReset).toHaveBeenCalledTimes(1);
+    expect(onResetWorkbenchLayout).toHaveBeenCalledTimes(1);
   });
 
   it("clears a previously selected project when a direct project URL is unavailable", async () => {
