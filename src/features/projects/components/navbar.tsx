@@ -7,6 +7,7 @@ import { CloudCheckIcon, LoaderIcon, SettingsIcon } from "lucide-react";
 import { UserButton } from "@clerk/nextjs";
 import { Poppins } from "next/font/google";
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
 
 import {
   Tooltip,
@@ -71,6 +72,7 @@ export const Navbar = ({
       setIsRenaming(false);
     } catch (error) {
       console.error(error);
+      setIsRenaming(false);
       setName(project.name);
       toast.error(error instanceof Error ? error.message : "Unable to rename project");
     } finally {
