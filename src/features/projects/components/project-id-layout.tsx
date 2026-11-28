@@ -50,6 +50,41 @@ export const ProjectIdLayout = ({
     useState<Id<"conversations"> | null>(null);
   const [selectedCodeContext, setSelectedCodeContext] =
     useState<SelectedCodeContext | null>(null);
+
+  const workbenchLayout = useAccessibleAllotment({
+    label: "Resize conversation sidebar",
+    minSizes: [MIN_SIDEBAR_WIDTH, MIN_MAIN_CONTENT_WIDTH],
+    defaultSizes: [DEFAULT_CONVERSATION_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE],
+  });
+
+  const handleResetWorkbenchLayout = useCallback(() => {
+    workbenchLayout.allotmentRef.current?.reset();
+  }, [workbenchLayout.allotmentRef]);
+
+  const handleSelectedCode = useCallback((context: SelectedCodeContext) => {
+    if (context.projectId !== projectId) return;
+    setSelectedCodeContext({
+      ...context,
+      conversationId:
+        context.conversationId ?? activeConversationId ?? undefined,
+    });
+  }, [projectId, activeConversationId]);
+
+  const childWithChatBridge = isValidElement<{
+    projectId: Id<"projects">;
+    conversationId?: Id<"conversations">;
+    onSelectedCode?: (context: SelectedCodeContext) => void;
+    onResetWorkbenchLayout?: () => void;
+    mobileSurface?: MobileWorkbenchSurface;
+  }>(children)
+    ? cloneElement(children, {
+        projectId,
+        conversationId: activeConversationId ?? undefined,
+        onSelectedCode: handleSelectedCode,
+        onResetWorkbenchLayout: handleResetWorkbenchLayout,
+        mobileSurface: isMobileLayout ? activeMobileSurface : undefined,
+      })
+    : children;
   const [activeMobileSurface, setActiveMobileSurface] =
     useState<MobileWorkbenchSurface>("editor");
   const [isMobileLayout, setIsMobileLayout] = useState(false);
