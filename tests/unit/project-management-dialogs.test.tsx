@@ -34,6 +34,10 @@ vi.mock("@clerk/nextjs", () => ({
   UserButton: () => null,
 }));
 
+vi.mock("next/font/google", () => ({
+  Poppins: () => ({ className: "mock-poppins" }),
+}));
+
 let currentProject = { _id: "project_1", name: "Current project", updatedAt: 1 };
 vi.mock("@/features/projects/hooks/use-projects", () => ({
   useProject: () => currentProject,
