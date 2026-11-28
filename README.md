@@ -46,6 +46,12 @@ Before you begin, ensure you have the following installed on your machine:
 - **Package Manager:** `npm` (v10+; uses committed `package-lock.json`)
 - **Git:** `v2.30+`
 
+### Browser Requirements for the IDE Preview
+
+Nexus runs project commands in a browser-side [WebContainer](https://webcontainers.io), so use a current **desktop Chromium-based browser** (Chrome, Edge, Brave, or Vivaldi) for the most reliable integrated terminal and preview experience. WebContainers list Firefox as alpha/experimental and Safari as beta in Safari Technology Preview; do not assume stable Safari or mobile browsers provide the same behavior. Strict third-party-cookie blocking or browser shields can also interfere with startup.
+
+The Nexus page must be a secure context: use `https://` when deployed or `http://localhost:3000` for local development. Plain HTTP through a LAN IP address (for example, `http://192.168.1.20:3000`) is not a secure-context substitute. Nexus already configures the required COEP/COOP response headers; see the [Browser and WebContainer Troubleshooting Guide](docs/browser-webcontainer-troubleshooting.md) for browser checks, preview lifecycle details, and symptom-by-symptom fixes.
+
 ### Required External Service Accounts
 
 To run the complete application with all capabilities, you will need free developer accounts on:
@@ -295,7 +301,7 @@ For faster iteration, individual checks remain available: `npm test`, `npm run t
 - **Fix / Common Traps:**
   - Access the application via `http://localhost:3000` rather than local network IP addresses (e.g. `http://192.168.x.x:3000`). Plain HTTP over non-localhost IPs does not provide a Secure Context (`window.isSecureContext === false`).
   - If deploying behind a reverse proxy (Nginx, Traefik, Caddy) or CDN (Cloudflare), verify that the proxy does not strip `Cross-Origin-Embedder-Policy` or `Cross-Origin-Opener-Policy` response headers, and that SSL/TLS is properly terminated (`https://`).
-  - For full browser compatibility matrices, verification commands, and diagnostic procedures, consult the [WebContainer Browser Compatibility & Deployment Guide](docs/architecture.md#9-webcontainer-browser-compatibility-and-deployment-guide).
+  - For browser-specific support status, preview/terminal troubleshooting, and verification commands, consult the [Browser and WebContainer Troubleshooting Guide](docs/browser-webcontainer-troubleshooting.md) and [Architecture Guide, Section 9](docs/architecture.md#9-webcontainer-browser-compatibility-and-deployment-guide).
 
 ---
 
@@ -305,7 +311,8 @@ For faster iteration, individual checks remain available: `npm test`, `npm run t
 - [WebContainer Preview Settings & Semantics Guide](docs/webcontainer-preview-settings.md) — Reference on default commands, command parsing, environment variable validation, and preview URL detection.
 - [Local Service Topology Guide](docs/local-service-topology.md) — Local communication flow, service responsibilities, startup order, and troubleshooting for Next.js, Convex, and Inngest.
 - [Architecture Guide](docs/architecture.md) — System design, message lifecycle, and background agent workflows.
-- [WebContainer Browser Compatibility & Deployment Guide](docs/architecture.md#9-webcontainer-browser-compatibility-and-deployment-guide) — Browser support matrices, cross-origin isolation, reverse-proxy setup, and troubleshooting.
+- [Browser and WebContainer Troubleshooting Guide](docs/browser-webcontainer-troubleshooting.md) — Browser prerequisites, WebContainer and terminal behavior, preview readiness, and common frontend fixes.
+- [WebContainer Browser Compatibility & Deployment Guide](docs/architecture.md#9-webcontainer-browser-compatibility-and-deployment-guide) — Cross-origin isolation, deployment headers, and the upstream browser-support status.
 - [Convex Data Model and Mutation Lifecycle](docs/architecture.md#8-convex-data-model-and-mutation-lifecycle) — Convex schema, table reference, ownership authorization, indexes, and cascade deletion rules.
 - [API Route Reference](docs/architecture.md#7-api-route-reference) — Next.js App Router request and response contracts, authentication requirements, and error statuses.
 - [Code of Conduct](CODE_OF_CONDUCT.md)
