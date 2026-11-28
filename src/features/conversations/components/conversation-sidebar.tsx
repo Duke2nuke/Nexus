@@ -17,6 +17,7 @@ import {
 } from "@/components/ai-elements/message";
 import {
   PromptInput,
+  PromptInputAttachmentButton,
   PromptInputBody,
   PromptInputFooter,
   PromptInputSubmit,
@@ -421,15 +422,20 @@ export const ConversationSidebar = ({
               <PromptInputTextarea
                 ref={textareaRef}
                 placeholder="Ask Nexus anything..."
+                className="max-h-48 min-h-12 w-full min-w-0 resize-none overflow-y-auto"
                 onChange={(e) => setInput(e.target.value)}
                 value={input}
                 disabled={isProcessing}
               />
             </PromptInputBody>
-            <PromptInputFooter>
-              <PromptInputTools />
+            <PromptInputFooter className="flex-wrap items-center">
+              <PromptInputTools className="min-w-0 flex-wrap">
+                <PromptInputAttachmentButton />
+              </PromptInputTools>
               <PromptInputSubmit
+                aria-label={isProcessing ? "Cancel request" : "Send message"}
                 disabled={isProcessing ? false : !input.trim()}
+                onStop={handleCancel}
                 status={isProcessing ? "streaming" : undefined}
               />
             </PromptInputFooter>
