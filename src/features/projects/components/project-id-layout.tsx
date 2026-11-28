@@ -60,7 +60,10 @@ export const ProjectIdLayout = ({
 
     syncLayout();
     mediaQuery.addEventListener("change", syncLayout);
-    return (
+    return () => mediaQuery.removeEventListener("change", syncLayout);
+  }, []);
+
+  return (
     <div className="w-full h-screen min-w-0 flex flex-col overflow-hidden">
       <Navbar projectId={projectId} />
       {isMobileLayout && (
