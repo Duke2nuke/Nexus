@@ -3,6 +3,39 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { files, mockUpdateFile } = vi.hoisted(() => ({
+  files: {
+    file_typescript: {
+      _id: "file_typescript",
+      name: "index.tsx",
+      content: "const value = 1;",
+      updatedAt: 100,
+    },
+    file_markdown: {
+      _id: "file_markdown",
+      name: "README.md",
+      content: "# Notes",
+      updatedAt: 100,
+    },
+    file_unknown: {
+      _id: "file_unknown",
+      name: "notes.unknown",
+      content: "plain content",
+      updatedAt: 100,
+    },
+  } as Record<
+    string,
+    {
+      _id: string;
+      name: string;
+      content: string;
+      updatedAt: number;
+      storageId?: string;
+    }
+  >,
+  mockUpdateFile: vi.fn(),
+}));
+
 vi.mock("@/features/editor/components/top-navigation", () => ({
   TopNavigation: () => <div data-testid="top-navigation" />,
 }));
@@ -32,35 +65,6 @@ vi.mock("@/features/editor/components/code-editor", () => ({
     </div>
   ),
 }));
-
-const files: Record<string, {
-  _id: string;
-  name: string;
-  content: string;
-  updatedAt: number;
-  storageId?: string;
-}> = {
-  file_typescript: {
-    _id: "file_typescript",
-    name: "index.tsx",
-    content: "const value = 1;",
-    updatedAt: 100,
-  },
-  file_markdown: {
-    _id: "file_markdown",
-    name: "README.md",
-    content: "# Notes",
-    updatedAt: 100,
-  },
-  file_unknown: {
-    _id: "file_unknown",
-    name: "notes.unknown",
-    content: "plain content",
-    updatedAt: 100,
-  },
-};
-
-const mockUpdateFile = vi.fn();
 
 vi.mock("@/features/projects/hooks/use-files", () => ({
   useFile: (fileId: string | null) => (fileId ? files[fileId] : undefined),
