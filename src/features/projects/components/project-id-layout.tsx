@@ -93,7 +93,7 @@ export const ProjectIdLayout = ({
           })}
         </nav>
       )}
-      <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
+      <div ref={workbenchLayout.containerRef} className="flex-1 min-h-0 min-w-0 overflow-hidden">
         {isMobileLayout ? (
           <div className="relative h-full min-h-0 min-w-0 overflow-hidden">
             <div
@@ -115,10 +115,7 @@ export const ProjectIdLayout = ({
             </div>
           </div>
         ) : (
-          <div
-            ref={workbenchLayout.containerRef}
-            className="h-full min-h-0 min-w-0 flex overflow-hidden"
-          >
+          <div className="h-full min-h-0 min-w-0 flex overflow-hidden">
             <Allotment
               ref={workbenchLayout.allotmentRef}
               onChange={workbenchLayout.onChange}
