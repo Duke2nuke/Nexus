@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
@@ -75,7 +75,7 @@ describe("workbench panel sizing (Issue #165)", () => {
     const minimums = screen
       .getAllByTestId("allotment-pane")
       .map((pane) => Number(pane.getAttribute("data-min-size")));
-    expect(minimums).toEqual([112, 240]);
+    expect(minimums).toEqual([112, 360]);
     expect(minimums.reduce((total, size) => total + size, 0) + 8).toBeLessThanOrEqual(
       container.clientWidth,
     );
