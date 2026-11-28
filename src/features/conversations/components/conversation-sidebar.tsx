@@ -292,11 +292,10 @@ export const ConversationSidebar = ({
           message: trimmedMessage,
         },
       });
+      setInput("");
     } catch {
       toast.error("Message failed to send");
     }
-
-    setInput("");
   };
 
   return (
