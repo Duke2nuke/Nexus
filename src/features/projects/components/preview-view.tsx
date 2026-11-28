@@ -174,15 +174,15 @@ export const PreviewView = ({
         </div>
 
 {mobileSurface == null && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-full rounded-none"
-                    title="Toggle terminal"
-                    onClick={() => setShowTerminal((value) => !value)}
-                  >
-                    <TerminalSquareIcon className="size-3" />
-                  </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-full rounded-none"
+            title="Toggle terminal"
+            onClick={() => setShowTerminal((value) => !value)}
+          >
+            <TerminalSquareIcon className="size-3" />
+          </Button>
         )}
         <PreviewSettingsPopover
           projectId={projectId}
@@ -221,11 +221,11 @@ export const PreviewView = ({
       <div className="flex-1 min-h-0">
         <Group orientation="vertical" className="h-full w-full min-h-0">
           {showPreviewPanel && (
-          <Panel
-            defaultSize={mobileSurface === "preview" || !showTerminalPanel ? "100%" : "65%"}
-            minSize="120px"
-            className="min-h-0"
-          >
+            <Panel
+              defaultSize={mobileSurface === "preview" || !showTerminalPanel ? "100%" : "65%"}
+              minSize="120px"
+              className="min-h-0"
+            >
             {error && (
               <div className="size-full flex items-center justify-center text-muted-foreground">
                 <div className="flex flex-col items-center gap-2 max-w-md mx-auto text-center">
@@ -255,8 +255,7 @@ export const PreviewView = ({
                 title="Preview"
               />
             )}
-          </Panel>
-
+            </Panel>
           )}
           {mobileSurface == null && showTerminalPanel && (
             <Separator

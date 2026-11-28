@@ -136,6 +136,8 @@ describe("mobile workbench navigation (Issue #164)", () => {
       "chat",
     );
     expect(screen.getByTestId("conversation-sidebar")).toBeInTheDocument();
+    expect(screen.getByTestId("conversation-sidebar").parentElement).not.toHaveAttribute("hidden");
+    expect(screen.getByTestId("project-navbar").parentElement).toHaveClass("overflow-hidden");
   });
 
   it("keeps the selected mobile surface when switching to desktop and back", async () => {

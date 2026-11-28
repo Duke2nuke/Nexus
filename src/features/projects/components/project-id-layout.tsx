@@ -137,28 +137,28 @@ export const ProjectIdLayout = ({
         ) : (
           <div className="h-full min-h-0 min-w-0 flex overflow-hidden">
             <Allotment
-          className="flex-1"
-          defaultSizes={[
-            DEFAULT_CONVERSATION_SIDEBAR_WIDTH,
-            DEFAULT_MAIN_SIZE
-          ]}
-        >
-          <Allotment.Pane
-            snap
-            minSize={MIN_SIDEBAR_WIDTH}
-            maxSize={MAX_SIDEBAR_WIDTH}
-            preferredSize={DEFAULT_CONVERSATION_SIDEBAR_WIDTH}
-          >
-            <ConversationSidebar
-              projectId={projectId}
-              selectedCodeContext={selectedCodeContext}
-              onSelectedCodeConsumed={() => setSelectedCodeContext(null)}
-              onActiveConversationChange={setActiveConversationId}
-            />
-          </Allotment.Pane>
-          <Allotment.Pane>
-            {childWithChatBridge}
-          </Allotment.Pane>
+              className="flex-1"
+              defaultSizes={[
+                DEFAULT_CONVERSATION_SIDEBAR_WIDTH,
+                DEFAULT_MAIN_SIZE,
+              ]}
+            >
+              <Allotment.Pane
+                snap
+                minSize={MIN_SIDEBAR_WIDTH}
+                maxSize={MAX_SIDEBAR_WIDTH}
+                preferredSize={DEFAULT_CONVERSATION_SIDEBAR_WIDTH}
+              >
+                <ConversationSidebar
+                  projectId={projectId}
+                  selectedCodeContext={selectedCodeContext}
+                  onSelectedCodeConsumed={() => setSelectedCodeContext(null)}
+                  onActiveConversationChange={setActiveConversationId}
+                />
+              </Allotment.Pane>
+              <Allotment.Pane>
+                {childWithChatBridge}
+              </Allotment.Pane>
             </Allotment>
           </div>
         )}
