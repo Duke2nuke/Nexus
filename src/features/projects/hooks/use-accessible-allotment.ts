@@ -131,11 +131,18 @@ export const useAccessibleAllotment = ({
         : new ResizeObserver(decorateSeparators);
     resizeObserver?.observe(container);
 
+    // ResizeObserver tracks element-level changes. Keep a window fallback too
+    // so viewport changes refresh the separator bounds in environments that
+    // do not provide ResizeObserver (including the DOM test environment).
+    const handleWindowResize = () => updateSeparatorAttributes();
+    window.addEventListener("resize", handleWindowResize);
+
     decorateSeparators();
 
     return () => {
       mutationObserver.disconnect();
       resizeObserver?.disconnect();
+      window.removeEventListener("resize", handleWindowResize);
       container.querySelectorAll<HTMLElement>(".sash").forEach((separator) => {
         separator.removeEventListener("keydown", handleKeyDown);
       });
