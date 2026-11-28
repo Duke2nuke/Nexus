@@ -783,6 +783,18 @@ describe("TopNavigation drag and keyboard tab reordering (Issue #138)", () => {
     dropEffect: "none",
   } as unknown as DataTransfer);
 
+  const fireDragAt = (
+    element: HTMLElement,
+    type: "dragover" | "drop",
+    clientX: number,
+    transfer: DataTransfer,
+  ) => {
+    const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
+    Object.defineProperty(event, "clientX", { value: clientX });
+    Object.defineProperty(event, "dataTransfer", { value: transfer });
+    fireEvent(element, event);
+  };
+
   it("drops a tab after its target without activating or closing either tab", () => {
     render(<TopNavigation projectId={"proj_123" as Id<"projects">} />);
     const tabs = screen.getAllByRole("tab");
@@ -793,8 +805,8 @@ describe("TopNavigation drag and keyboard tab reordering (Issue #138)", () => {
     const transfer = dataTransfer();
 
     fireEvent.dragStart(tabs[0], { dataTransfer: transfer });
-    fireEvent.dragOver(tabs[1], { dataTransfer: transfer, clientX: 75 });
-    fireEvent.drop(tabs[1], { dataTransfer: transfer, clientX: 75 });
+    fireDragAt(tabs[1], "dragover", 75, transfer);
+    fireDragAt(tabs[1], "drop", 75, transfer);
     fireEvent.dragEnd(tabs[0]);
     fireEvent.click(tabs[0]);
 
@@ -813,8 +825,8 @@ describe("TopNavigation drag and keyboard tab reordering (Issue #138)", () => {
     const transfer = dataTransfer();
 
     fireEvent.dragStart(tabs[2], { dataTransfer: transfer });
-    fireEvent.dragOver(tabs[0], { dataTransfer: transfer, clientX: 25 });
-    fireEvent.drop(tabs[0], { dataTransfer: transfer, clientX: 25 });
+    fireDragAt(tabs[0], "dragover", 25, transfer);
+    fireDragAt(tabs[0], "drop", 25, transfer);
     fireEvent.dragEnd(tabs[2]);
 
     expect(mockReorderTabs).toHaveBeenCalledWith("file_3", "file_1", "before");
