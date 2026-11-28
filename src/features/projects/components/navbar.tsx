@@ -8,7 +8,6 @@ import { UserButton } from "@clerk/nextjs";
 import { Poppins } from "next/font/google";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
-import { toast } from "sonner";
 
 import {
   Tooltip,
