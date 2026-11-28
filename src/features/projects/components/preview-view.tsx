@@ -29,9 +29,11 @@ import { Id } from "../../../../convex/_generated/dataModel";
 export const PreviewView = ({
   projectId,
   onRegisterReset,
+  onResetLayout,
 }: {
   projectId: Id<"projects">;
   onRegisterReset?: (reset: (() => void) | null) => void;
+  onResetLayout?: () => void;
 }) => {
   const project = useProject(projectId);
   const [showTerminal, setShowTerminal] = useState(true);
@@ -194,6 +196,7 @@ export const PreviewView = ({
           projectId={projectId}
           initialValues={project?.settings}
           onSave={restart}
+          onResetLayout={onResetLayout}
         />
       </div>
 
