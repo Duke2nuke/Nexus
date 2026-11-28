@@ -247,6 +247,7 @@ describe("selected project navigation (Issue #141)", () => {
     expect(minimums).toEqual([112, 240]);
     expect(minimums.reduce((total, size) => total + size, 0) + 8).toBeLessThanOrEqual(360);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Preview" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset workbench layout" }));
     expect(mockAllotmentReset).toHaveBeenCalledTimes(1);
     expect(onResetWorkbenchLayout).toHaveBeenCalledTimes(1);
