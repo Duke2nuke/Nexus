@@ -107,6 +107,7 @@ describe("PreviewSettingsPopover", () => {
 
     fireEvent.change(screen.getByLabelText("Install Command"), { target: { value: "old install" } });
     submit();
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1));
     rerender(
       <PreviewSettingsPopover
         projectId={projectTwo}
@@ -120,12 +121,19 @@ describe("PreviewSettingsPopover", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("prevents overlapping submissions while a save is pending", () => {
+  it("prevents overlapping submissions while a save is pending", async () => {
     mockUpdateSettings.mockReturnValue(new Promise(() => {}));
     renderSettings();
 
-    submit();
-    submit();
+    const form = document.querySelector("form");
+    expect(form).not.toBeNull();
+
+    fireEvent.submit(form!);
+    await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1));
+
+    // Submit directly while the first request is pending; the submit button is
+    // intentionally disabled and should not be clicked a second time.
+    fireEvent.submit(form!);
 
     expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
