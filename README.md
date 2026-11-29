@@ -42,7 +42,7 @@ Nexus is a full-featured, browser-based, AI-native Integrated Development Enviro
 
 Before you begin, ensure you have the following installed on your machine:
 
-- **Node.js:** `v20.x` or higher (verified on Node 20 and Node 24)
+- **Node.js:** Node 22 LTS, `v22.22.2` or later (CI runs on Node 22). On the Node 24 release line, `v24.15.0` or later within 24.x also meets the lockfile's engine requirements. Node 20, odd-numbered releases (23, 25), and Node 22 releases older than `v22.22.2` trigger npm `EBADENGINE` warnings and are not supported.
 - **Package Manager:** `npm` (v10+; uses committed `package-lock.json`)
 - **Git:** `v2.30+`
 
@@ -77,10 +77,10 @@ cd Nexus
 
 ### 2. Install Dependencies
 
-Install the project dependencies using the committed lockfile:
+Install the exact dependency versions from the committed `package-lock.json` (the same command CI uses). `npm ci` does not modify the lockfile:
 
 ```bash
-npm install
+npm ci
 ```
 
 ---
@@ -100,6 +100,22 @@ Copy-Item .env.example .env.local
 ```
 
 Open `.env.local` in your editor. Refer to [.env.example](.env.example) for detailed variable comments.
+
+### Required Variables for Local Development
+
+| Variable | Where to Set | Source |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local` | Clerk Dashboard > API Keys ([Step 2](#step-2-clerk-authentication-setup)) |
+| `CLERK_SECRET_KEY` | `.env.local` | Clerk Dashboard > API Keys ([Step 2](#step-2-clerk-authentication-setup)) |
+| `NEXT_PUBLIC_CONVEX_URL` | `.env.local` | Written automatically by `npx convex dev` ([Step 1](#step-1-convex-setup)) |
+| `CONVEX_DEPLOYMENT` | `.env.local` | Written automatically by `npx convex dev` ([Step 1](#step-1-convex-setup)) |
+| `NEXUS_CONVEX_INTERNAL_KEY` | `.env.local` **and** Convex deployment | Generated shared secret ([Step 4](#step-4-internal-service-key-configuration-nexus_convex_internal_key)) |
+| `CLERK_JWT_ISSUER_DOMAIN` | Convex deployment (`npx convex env set`) | Clerk JWT template Issuer URL ([Step 2](#step-2-clerk-authentication-setup)) |
+| `OPENAI_API_KEY` | `.env.local` | OpenAI Platform > API Keys ([Step 5](#step-5-openai-configuration)) |
+
+`NEXT_PUBLIC_APP_URL`, the Clerk sign-in/sign-up URLs, the Sentry DSNs, and the Inngest keys are optional for local development; the local Inngest dev server does not need keys.
+
+`FIRECRAWL_API_KEY` is only needed for URL documentation scraping. If you do not use Firecrawl, keep the placeholder value from `.env.example` instead of leaving it blank: the Firecrawl client is created at startup and rejects an empty key.
 
 For the complete environment-variable reference, including public/server scope, required versus optional settings, and local versus production configuration, see the [Environment Variables and Deployment Configuration Guide](docs/architecture.md#environment-variables-and-deployment-configuration).
 
