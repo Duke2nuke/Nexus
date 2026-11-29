@@ -1,4 +1,4 @@
-import { Tooltip, showTooltip, keymap, EditorView } from "@codemirror/view";
+import { Tooltip, showTooltip, keymap, EditorView, repositionTooltips, ViewPlugin } from "@codemirror/view";
 import { StateField, EditorState, StateEffect } from "@codemirror/state";
 
 import { fetcher } from "./fetcher";
@@ -25,6 +25,104 @@ export const quickEditState = StateField.define<boolean>({
     return value;
   },
 });
+
+/**
+ * ViewPlugin that observes editor container and viewport resize events to
+ * keep the quick-edit popover accurately anchored and prevent stale positioning.
+ * If positioning becomes invalid (e.g. selection anchor coordinates unavailable),
+ * it cleanly closes the quick-edit popover.
+ */
+export const quickEditResizePlugin = ViewPlugin.fromClass(
+  class {
+    private resizeObserver: ResizeObserver | null = null;
+    private onWindowResize: (() => void) | null = null;
+    private scheduledFrame: number | null = null;
+    private destroyed = false;
+    private currentGeneration = 0;
+
+    readonly view: EditorView;
+
+    constructor(view: EditorView) {
+      this.view = view;
+      this.handleResize = this.handleResize.bind(this);
+
+      if (typeof ResizeObserver !== "undefined") {
+        this.resizeObserver = new ResizeObserver(this.handleResize);
+        if (this.view.dom) {
+          this.resizeObserver.observe(this.view.dom);
+        }
+        if (this.view.dom.parentElement) {
+          this.resizeObserver.observe(this.view.dom.parentElement);
+        }
+      }
+
+      if (typeof window !== "undefined") {
+        this.onWindowResize = this.handleResize;
+        window.addEventListener("resize", this.onWindowResize);
+      }
+    }
+
+    private handleResize(): void {
+      if (this.destroyed) return;
+
+      const isQuickEditActive = this.view.state.field(quickEditState, false);
+      if (!isQuickEditActive) return;
+
+      if (this.scheduledFrame !== null) {
+        cancelAnimationFrame(this.scheduledFrame);
+      }
+
+      const generation = ++this.currentGeneration;
+
+      this.scheduledFrame = requestAnimationFrame(() => {
+        this.scheduledFrame = null;
+        if (this.destroyed || generation !== this.currentGeneration) return;
+
+        const stillActive = this.view.state.field(quickEditState, false);
+        if (!stillActive) return;
+
+        const selection = this.view.state.selection.main;
+        if (selection.empty) {
+          this.view.dispatch({ effects: showQuickEditEffect.of(false) });
+          return;
+        }
+
+        // Verify if anchor coordinate can be resolved accurately
+        let coords = null;
+        try {
+          coords = this.view.coordsAtPos(selection.to);
+        } catch {
+          coords = null;
+        }
+
+        if (!coords) {
+          // If anchor coordinates are unavailable (e.g. scrolled or resized off-viewport),
+          // dismiss popover cleanly rather than remaining visibly misplaced.
+          this.view.dispatch({ effects: showQuickEditEffect.of(false) });
+          return;
+        }
+
+        repositionTooltips(this.view);
+      });
+    }
+
+    destroy(): void {
+      this.destroyed = true;
+      if (this.scheduledFrame !== null) {
+        cancelAnimationFrame(this.scheduledFrame);
+        this.scheduledFrame = null;
+      }
+      if (this.resizeObserver) {
+        this.resizeObserver.disconnect();
+        this.resizeObserver = null;
+      }
+      if (this.onWindowResize && typeof window !== "undefined") {
+        window.removeEventListener("resize", this.onWindowResize);
+        this.onWindowResize = null;
+      }
+    }
+  }
+);
 
 const createQuickEditTooltip = (state: EditorState): readonly Tooltip[] => {
   const selection = state.selection.main;
@@ -226,4 +324,5 @@ export const quickEdit = (_fileName: string) => [
   quickEditState,
   quickEditTooltipField,
   quickEditKeymap,
+  quickEditResizePlugin,
 ];
