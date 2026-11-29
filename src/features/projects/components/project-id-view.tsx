@@ -14,7 +14,7 @@ import { useProject } from "@/features/projects/hooks/use-projects";
 import { useSelectedProjectStore } from "../store/use-selected-project-store";
 import { getFilePath } from "@/features/preview/utils/file-tree";
 import { usePreviewRestartStore } from "@/features/preview/store/use-preview-restart-store";
-import { toast } from "sonner";
+
 import {
   searchFilesByContent,
 } from "../utils/content-search";
@@ -26,7 +26,6 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-  CommandShortcut,
 } from "@/components/ui/command";
 
 import { FileExplorer } from "./file-explorer";
@@ -78,11 +77,13 @@ export const ProjectIdView = ({
   conversationId,
   onSelectedCode,
   onResetWorkbenchLayout,
+  mobileSurface,
 }: {
   projectId: Id<"projects">;
   conversationId?: Id<"conversations">;
   onSelectedCode?: (context: SelectedCodeContext) => void;
   onResetWorkbenchLayout?: () => void;
+  mobileSurface?: "explorer" | "editor" | "preview" | "terminal" | "chat";
 }) => {
   const [activeView, setActiveView] = useState<"editor" | "preview">("editor");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -294,74 +295,115 @@ export const ProjectIdView = ({
   };
 
   return (
-    <div className="h-full flex flex-col">
-      <nav role="tablist" aria-label="Project views" className="h-8.75 flex items-center bg-sidebar border-b">
-        <Tab
-          label="Code"
-          isActive={activeView === "editor"}
-          onClick={() => setActiveView("editor")}
-          tabRef={(el) => {
-            editorTabRef.current = el;
-          }}
-          onKeyDown={(e) => handleKeyDown(e, "editor")}
-        />
-        <Tab
-          label="Preview"
-          isActive={activeView === "preview"}
-          onClick={() => setActiveView("preview")}
-          tabRef={(el) => {
-            previewTabRef.current = el;
-          }}
-          onKeyDown={(e) => handleKeyDown(e, "preview")}
-        />
-        <div className="flex-1 flex justify-end h-full">
-          <ExportPopover projectId={projectId} />
-        </div>
-      </nav>
-      <div className="flex-1 relative">
+    <div ref={editorLayout.containerRef} className="h-full min-w-0 flex flex-col overflow-hidden">
+      {mobileSurface !== undefined ? (
         <div
-          ref={editorLayout.containerRef}
-          className={cn(
-            "absolute inset-0 min-w-0",
-            activeView === "editor" ? "visible" : "invisible",
-          )}
+          data-testid="mobile-workbench-surfaces"
+          className="relative flex-1 min-h-0 min-w-0 overflow-hidden"
         >
-          <Allotment
-            ref={editorLayout.allotmentRef}
-            onChange={editorLayout.onChange}
-            className="h-full w-full min-w-0"
-            defaultSizes={[DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE]}
+          <section
+            aria-label="Explorer"
+            hidden={mobileSurface !== "explorer"}
+            className="absolute inset-0 min-w-0 overflow-hidden"
           >
-            <Allotment.Pane
-              snap
-              minSize={MIN_SIDEBAR_WIDTH}
-              maxSize={MAX_SIDEBAR_WIDTH}
-              preferredSize={DEFAULT_SIDEBAR_WIDTH}
-            >
-              <FileExplorer projectId={projectId} />
-            </Allotment.Pane>
-            <Allotment.Pane minSize={MIN_EDITOR_WIDTH}>
-              <EditorView
-                projectId={projectId}
-                conversationId={conversationId}
-                onSelectedCode={onSelectedCode}
-              />
-            </Allotment.Pane>
-          </Allotment>
+            <FileExplorer projectId={projectId} />
+          </section>
+          <section
+            aria-label="Editor"
+            hidden={mobileSurface !== "editor"}
+            className="absolute inset-0 min-w-0 overflow-hidden"
+          >
+            <EditorView
+              projectId={projectId}
+              conversationId={conversationId}
+              onSelectedCode={onSelectedCode}
+            />
+          </section>
+          <section
+            aria-label="Preview and terminal"
+            hidden={mobileSurface !== "preview" && mobileSurface !== "terminal"}
+            className="absolute inset-0 min-w-0 overflow-hidden"
+          >
+            <PreviewView
+              projectId={projectId}
+              mobileSurface={
+                mobileSurface === "preview" || mobileSurface === "terminal"
+                  ? mobileSurface
+                  : null
+              }
+            />
+          </section>
         </div>
-        <div
-          className={cn(
-            "absolute inset-0",
-            activeView === "preview" ? "visible" : "invisible",
-          )}
-        >
-          <PreviewView
-            projectId={projectId}
-            onRegisterReset={handlePreviewLayoutResetRegistration}
-            onResetLayout={handleResetWorkbenchLayout}
-          />
-        </div>
-      </div>
+      ) : (
+        <>
+                <nav role="tablist" aria-label="Project views" className="h-8.75 flex items-center bg-sidebar border-b">
+                  <Tab
+                    label="Code"
+                    isActive={activeView === "editor"}
+                    onClick={() => setActiveView("editor")}
+                    tabRef={(el) => {
+                      editorTabRef.current = el;
+                    }}
+                    onKeyDown={(e) => handleKeyDown(e, "editor")}
+                  />
+                  <Tab
+                    label="Preview"
+                    isActive={activeView === "preview"}
+                    onClick={() => setActiveView("preview")}
+                    tabRef={(el) => {
+                      previewTabRef.current = el;
+                    }}
+                    onKeyDown={(e) => handleKeyDown(e, "preview")}
+                  />
+                  <div className="flex-1 flex justify-end h-full">
+                    <ExportPopover projectId={projectId} />
+                  </div>
+                </nav>
+                <div className="flex-1 relative">
+                  <div
+                    className={cn(
+                      "absolute inset-0 min-w-0",
+                      activeView === "editor" ? "visible" : "invisible",
+                    )}
+                  >
+                    <Allotment
+                      ref={editorLayout.allotmentRef}
+                      onChange={editorLayout.onChange}
+                      className="h-full w-full min-w-0"
+                      defaultSizes={[DEFAULT_SIDEBAR_WIDTH, DEFAULT_MAIN_SIZE]}
+                    >
+                      <Allotment.Pane
+                        snap
+                        minSize={MIN_SIDEBAR_WIDTH}
+                        maxSize={MAX_SIDEBAR_WIDTH}
+                        preferredSize={DEFAULT_SIDEBAR_WIDTH}
+                      >
+                        <FileExplorer projectId={projectId} />
+                      </Allotment.Pane>
+                      <Allotment.Pane minSize={MIN_EDITOR_WIDTH}>
+                        <EditorView
+                          projectId={projectId}
+                          conversationId={conversationId}
+                          onSelectedCode={onSelectedCode}
+                        />
+                      </Allotment.Pane>
+                    </Allotment>
+                  </div>
+                  <div
+                    className={cn(
+                      "absolute inset-0",
+                      activeView === "preview" ? "visible" : "invisible",
+                    )}
+                  >
+                    <PreviewView
+                      projectId={projectId}
+                      onRegisterReset={handlePreviewLayoutResetRegistration}
+                      onResetLayout={handleResetWorkbenchLayout}
+                    />
+                  </div>
+                </div>
+        </>
+      )}
 
       <CommandDialog
         open={quickOpen}
@@ -466,14 +508,14 @@ export const ProjectIdView = ({
               Loading files...
             </div>
           ) : fileItems.length === 0 ? (
-            <CommandEmpty>No files in project.</CommandEmpty>
+            <div role="status" className="p-4 text-center text-sm text-muted-foreground">No files in project.</div>
           ) : activeSearchMode === "content" ? (
             !normalizedContentQuery.trim() ? (
               <div className="p-4 text-center text-sm text-muted-foreground">
                 Type text or symbols to search file contents...
               </div>
             ) : contentSearchResults && contentSearchResults.length === 0 ? (
-              <CommandEmpty>No matching content found.</CommandEmpty>
+              <div role="status" className="p-4 text-center text-sm text-muted-foreground">No matching content found.</div>
             ) : (
               <>
                 <CommandEmpty>No matching content found.</CommandEmpty>

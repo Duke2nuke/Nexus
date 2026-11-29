@@ -200,7 +200,7 @@ export const TopNavigation = ({
     setDropTarget((current) =>
       current?.fileId === fileId && current.position === position
         ? current
-        : nextDropTarget
+        : { fileId, position }
     );
   };
 
@@ -209,12 +209,13 @@ export const TopNavigation = ({
     if (!draggedFileId || draggedFileId === fileId) return;
 
     e.preventDefault();
-    const cachedDropTarget = dropTargetRef.current;
     const bounds = e.currentTarget.getBoundingClientRect();
     const hoveredTarget = dropTargetRef.current;
-    const position = hoveredTarget?.fileId === fileId
-      ? hoveredTarget.position
-      : e.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
+    const position = bounds.width > 0
+      ? (e.clientX < bounds.left + bounds.width / 2 ? "before" : "after")
+      : hoveredTarget?.fileId === fileId
+        ? hoveredTarget.position
+        : "after";
     const remainingTabs = openTabs.filter((tabId) => tabId !== draggedFileId);
     const targetIndex = remainingTabs.indexOf(fileId);
     if (targetIndex !== -1) {
