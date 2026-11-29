@@ -843,7 +843,120 @@ Convex does not provide database-level cascading foreign keys. All cascade delet
 
 ---
 
-### G. Mutation Lifecycle Checklist for Contributors
+### G. Frontend State Management and Convex Sync Data Flow
+
+This section details how React UI components, client-side Zustand stores, and Convex reactive queries and mutations coordinate state, handle optimistic updates, and resolve remote updates.
+
+#### 1. Architecture & State Classification
+
+Nexus intentionally separates state into two distinct tiers:
+
+1. **Client-Side Transient & UI State (Zustand):**
+   - **`useEditorStore` (`src/features/editor/store/use-editor-store.ts`):** Tracks open tabs (`openTabs`), active tab (`activeTabId`), preview vs. pinned tab status (`previewTabId`), per-file edit buffers (`buffer`), dirty tracking (`isDirty`), save states (`isSaving`, `saveError`), and conflict detection (`hasConflict`, `remoteContent`, `remoteUpdatedAt`).
+   - **`useSelectedProjectStore` (`src/features/projects/store/use-selected-project-store.ts`):** Manages the currently selected project identifier across views, backed by `sessionStorage` via Zustand persistence middleware.
+   - **`usePreviewRestartStore` (`src/features/preview/store/use-preview-restart-store.ts`):** Coordinates in-browser WebContainer preview runtime lifecycle status (`idle`, `booting`, `installing`, `running`, `error`) and restart triggers.
+
+2. **Server-Backed Persistent State (Convex):**
+   - **Reactive Queries (`useQuery`):** Components subscribe reactively to Convex database documents over a live WebSocket connection (e.g. `useFiles`, `useFile`, `useProjects`, `useProject`, `api.files.getFolderContents`).
+   - **Direct Mutations (`useMutation`):** Server mutations persist canonical data (e.g. `updateFile` debounced autosave or manual `Ctrl+S`).
+   - **Optimistic Mutations (`.withOptimisticUpdate(...)`):** For immediate UI responsiveness during tree and project mutations (such as `createFile`, `createFolder`, `renameFile`, `deleteFile`, `createProject`, `renameProject`, and `deleteProject`), Convex applies optimistic cache updates to the local query store before round-tripping to the server.
+
+#### 2. End-to-End State & Synchronization Data-Flow Diagram
+
+The following sequence diagram illustrates the lifecycle of reading data, handling client edits in Zustand, invoking optimistic vs. standard Convex mutations, and synchronizing reactive query updates:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as User / Developer
+    participant UI as React Component (e.g. EditorView / FileTree)
+    participant ZStore as Zustand Store (useEditorStore)
+    participant CStore as Convex Client Store / Cache
+    participant Convex as Convex Backend Cloud
+
+    %% 1. Initial Load & Subscription
+    rect rgb(240, 245, 255)
+    Note over UI,Convex: 1. Reactive Subscription & Store Initialization
+    UI->>CStore: useQuery(api.files.getFile / getFolderContents)
+    CStore->>Convex: Subscribe to document query over WebSocket
+    Convex-->>CStore: Initial server document snapshot
+    CStore-->>UI: Deliver query data (reactive hook update)
+    UI->>ZStore: initFileContent(projectId, fileId, initialContent, updatedAt)
+    ZStore-->>UI: Local buffer initialized (isDirty: false, hasConflict: false)
+    end
+
+    %% 2. User Editing in Local State
+    rect rgb(245, 255, 245)
+    Note over User,ZStore: 2. Client-Side Input & Buffer Tracking
+    User->>UI: Types code / edits text in CodeMirror
+    UI->>ZStore: updateBuffer(projectId, fileId, newContent)
+    Note over ZStore: Evaluates buffer !== savedContent -> sets isDirty: true
+    ZStore-->>UI: Component re-renders with "Unsaved" dirty indicator
+    end
+
+    %% 3. File Persistence (Standard Mutation - Autosave or Manual Save)
+    rect rgb(255, 250, 240)
+    Note over UI,Convex: 3. Persistence via Convex Mutation (Debounced Autosave / Ctrl+S)
+    UI->>ZStore: markSavingStart(fileId) -> returns contentBeingSaved
+    Note over ZStore: Sets isSaving: true, clears saveError
+    UI->>Convex: useMutation(api.files.updateFile)({ id, content })
+    alt Mutation Succeeds
+        Convex-->>UI: 200 OK (Persisted to database)
+        UI->>ZStore: markSavingSuccess(fileId, savedContent, updatedAt)
+        Note over ZStore: Updates savedContent & savedUpdatedAt; isDirty = (buffer !== savedContent); isSaving: false
+    else Mutation Fails
+        Convex-->>UI: Mutation error thrown
+        UI->>ZStore: markSavingError(fileId, errorMsg)
+        Note over ZStore: isSaving: false, saveError: errorMsg
+    end
+    end
+
+    %% 4. Optimistic Updates (Tree Operations)
+    rect rgb(255, 245, 255)
+    Note over UI,Convex: 4. Optimistic Update Pattern (File/Project CRUD)
+    User->>UI: Creates or renames file/folder/project
+    UI->>CStore: useMutation(api.files.createFile).withOptimisticUpdate(callback)
+    CStore->>CStore: localStore.setQuery(getFolderContents, optimisticList)
+    CStore-->>UI: Instant reactive re-render with temporary ID & optimistic record
+    CStore->>Convex: Execute mutation on backend
+    alt Mutation Confirmed
+        Convex-->>CStore: Server confirmation with canonical document
+        CStore->>CStore: Reconcile optimistic record with server snapshot
+        CStore-->>UI: Seamless re-render with authoritative document ID
+    else Mutation Fails / Network Error
+        Convex-->>CStore: Error / rollback
+        CStore->>CStore: Roll back optimistic mutation from localStore
+        CStore-->>UI: Reactive re-render restoring prior canonical state
+    end
+    end
+
+    %% 5. Reactive Subscription Propagation & Conflict Handling
+    rect rgb(245, 250, 255)
+    Note over UI,Convex: 5. Background / External Update & Conflict Resolution
+    Convex-->>CStore: Push updated file document via WebSocket (e.g. AI agent edited file)
+    CStore-->>UI: Reactive useFile hook fires with latest server document
+    UI->>ZStore: handleRemoteUpdate(projectId, fileId, remoteContent, remoteUpdatedAt)
+    alt Local Buffer is Clean (!isDirty)
+        Note over ZStore: Auto-applies remote content: buffer = remoteContent, isDirty: false
+        ZStore-->>UI: Editor updates smoothly to match server
+    else Local Buffer is Dirty (isDirty === true)
+        Note over ZStore: Detects collision: sets hasConflict: true, remoteContent
+        ZStore-->>UI: Displays Conflict banner (Keep Local vs. Accept Remote)
+    end
+    end
+```
+
+#### 3. Core Synchronization Behaviors
+
+- **Component Layer:** React components (`EditorView`, `FileTree`, `ProjectList`) act as declarative presentation views. They derive their visual state from both Convex reactive subscriptions (`useQuery`) and local Zustand selectors (`useEditorStore`, `useSelectedProjectStore`).
+- **Zustand Client Store:** Manages active editing workflows, in-memory buffers, and dirty tracking. The editor does not write every keystroke directly to Convex; edits update the local store synchronously, and debounced timers trigger asynchronous Convex persistence.
+- **Convex Reactive Subscriptions:** When documents are modified—either by user actions, other tabs, or background Inngest agent workers—Convex pushes diffs over WebSocket. `useQuery` hooks re-render connected components automatically without polling.
+- **Optimistic Updates:** Applied specifically in [`use-files.ts`](../src/features/projects/hooks/use-files.ts) and [`use-projects.ts`](../src/features/projects/hooks/use-projects.ts) using `.withOptimisticUpdate((localStore, args) => ...)`. This immediately updates queries like `getFolderContents` or `projects.get` with client-generated IDs (`crypto.randomUUID()`) and sorted entries, which are automatically reconciled or rolled back when the server confirms or rejects the mutation.
+- **Conflict Handling:** Implemented in `useEditorStore.handleRemoteUpdate`. If an external update (such as an Inngest AI agent modifying a file) arrives while a user has unpersisted dirty edits (`isDirty: true`), the client store sets `hasConflict: true` and retains the remote content, allowing the user to explicitly keep local edits or accept the remote version.
+
+---
+
+### H. Mutation Lifecycle Checklist for Contributors
 
 When implementing new Convex mutations or queries, follow this verification checklist:
 
