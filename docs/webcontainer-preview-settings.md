@@ -206,6 +206,7 @@ If the development command terminates early (exit code non-zero), hangs indefini
 
 ## 7. Related Documentation
 
+- [WebContainer FileSystemTree Synchronization and Command Parser](webcontainer-filesystemtree-and-command-parser.md) — Technical reference on Convex file-tree construction, incremental synchronization, diffing, and state-machine command parsing.
 - [Local Service Topology Guide](local-service-topology.md) — Comprehensive guide on local Next.js, Convex, and Inngest execution.
 - [WebContainer Browser Compatibility & Deployment Guide](architecture.md#9-webcontainer-browser-compatibility-and-deployment-guide) — Cross-origin isolation (`COEP: credentialless`, `COOP: same-origin`) and browser support.
 - [Convex Data Model and Mutation Lifecycle](architecture.md#8-convex-data-model-and-mutation-lifecycle) — Project schema definition including `settings` object.
