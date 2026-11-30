@@ -1184,3 +1184,114 @@ describe("ConversationSidebar - Ctrl/Cmd+Shift+N New Conversation Shortcut (Issu
     expect(mockCreateConversation).not.toHaveBeenCalled();
   });
 });
+
+describe("ConversationSidebar Copy assistant response feedback (Issue #139)", () => {
+  const projectId = "proj_1" as Id<"projects">;
+  const assistantContent = "Binary search works by dividing the range in half.";
+
+  const renderWithCompletedAssistantResponse = () => {
+    mockMessagesHandler = () => [
+      {
+        _id: "msg_user_1",
+        role: "user",
+        content: "Explain binary search.",
+        status: "completed",
+      },
+      {
+        _id: "msg_assistant_1",
+        role: "assistant",
+        content: assistantContent,
+        status: "completed",
+      },
+    ];
+
+    render(<ConversationSidebar projectId={projectId} />);
+    return screen.getByRole("button", { name: "Copy" });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockMessagesHandler = null;
+    mockActiveConversationHandler = null;
+    mockConversations = [
+      {
+        _id: "conv_1",
+        title: "First Conversation",
+        _creationTime: Date.now() - 60000,
+      },
+    ];
+  });
+
+  it("a. copies the assistant response and shows a success toast on resolved clipboard write", async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, {
+      clipboard: { writeText: writeTextMock },
+    });
+
+    const copyBtn = renderWithCompletedAssistantResponse();
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+      expect(writeTextMock).toHaveBeenCalledWith(assistantContent);
+      expect(toast.success).toHaveBeenCalledWith("Response copied to clipboard", {
+        id: "copy-assistant-response",
+      });
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  it("b. shows an error toast and no success toast when the clipboard write rejects", async () => {
+    const writeTextMock = vi.fn().mockRejectedValue(new Error("NotAllowedError"));
+    Object.assign(navigator, {
+      clipboard: { writeText: writeTextMock },
+    });
+
+    const copyBtn = renderWithCompletedAssistantResponse();
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn't copy response. Copy it manually and try again.",
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+  });
+
+  it("c. shows an error toast when the Clipboard API is unavailable", async () => {
+    Object.assign(navigator, {
+      clipboard: {},
+    });
+
+    const copyBtn = renderWithCompletedAssistantResponse();
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn't copy response. Copy it manually and try again.",
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+  });
+
+  it("d. re-uses the same toast id on repeated copies instead of stacking toasts", async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, {
+      clipboard: { writeText: writeTextMock },
+    });
+
+    const copyBtn = renderWithCompletedAssistantResponse();
+    fireEvent.click(copyBtn);
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(2);
+      expect(toast.success).toHaveBeenCalledTimes(2);
+    });
+
+    for (const call of (toast.success as unknown as { mock: { calls: unknown[][] } }).mock.calls) {
+      expect(call[1]).toEqual({ id: "copy-assistant-response" });
+    }
+  });
+});

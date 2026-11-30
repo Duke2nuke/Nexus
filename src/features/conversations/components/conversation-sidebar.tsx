@@ -182,6 +182,20 @@ export const ConversationSidebar = ({
     }
   };
 
+  const handleCopyMessage = async (content: string) => {
+    try {
+      if (!navigator?.clipboard?.writeText) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(content);
+      toast.success("Response copied to clipboard", {
+        id: "copy-assistant-response",
+      });
+    } catch {
+      toast.error("Couldn't copy response. Copy it manually and try again.");
+    }
+  };
+
   const handleCancel = async () => {
     try {
       await ky.post("/api/messages/cancel", {
@@ -400,9 +414,7 @@ export const ConversationSidebar = ({
                             </MessageAction>
                           )}
                         <MessageAction
-                          onClick={() => {
-                            navigator.clipboard.writeText(message.content);
-                          }}
+                          onClick={() => handleCopyMessage(message.content)}
                           label="Copy"
                           tooltip="Copy"
                         >
