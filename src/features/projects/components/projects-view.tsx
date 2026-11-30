@@ -179,7 +179,10 @@ export const ProjectsView = () => {
                 </div>
               </Button>
             </div>
-            <ProjectsList onViewAll={() => setCommandDialogOpen(true)} />
+            <ProjectsList
+              onViewAll={() => setCommandDialogOpen(true)}
+              onNewProject={() => setNewProjectDialogOpen(true)}
+            />
           </div>
         </div>
       </div>

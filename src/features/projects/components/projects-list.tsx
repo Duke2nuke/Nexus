@@ -7,6 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AlertCircleIcon,
   ArrowRightIcon,
+  FolderPlusIcon,
   GlobeIcon,
   Loader2Icon,
   MoreVerticalIcon,
@@ -16,7 +17,15 @@ import { toast } from "sonner";
 
 import { Kbd } from "@/components/ui/kbd";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +37,7 @@ import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { useProject, useProjectsPartial, useDeleteProject } from "../hooks/use-projects";
 import { useSelectedProjectStore } from "../store/use-selected-project-store";
 import { DeleteProjectDialog } from "./delete-project-dialog";
+import { ProjectsListErrorBoundary } from "./projects-list-error-boundary";
 
 const formatTimestamp = (timestamp: number) => {
   return formatDistanceToNow(new Date(timestamp), { addSuffix: true });
@@ -50,7 +60,28 @@ const getProjectIcon = (project: Doc<"projects">) => {
 
 interface ProjectsListProps {
   onViewAll: () => void;
+  /** Opens the existing new-project flow. Wired by ProjectsView. */
+  onNewProject?: () => void;
 }
+
+/** Skeleton rows shaped like the ContinueCard + recent-project rows. */
+const ProjectsListSkeleton = () => (
+  <div
+    className="flex flex-col gap-4"
+    role="status"
+    aria-label="Loading projects"
+  >
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-[74px] w-full rounded-none" />
+    </div>
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-3 w-28" />
+      <Skeleton className="h-8 w-full" />
+      <Skeleton className="h-8 w-full" />
+    </div>
+  </div>
+);
 
 const ContinueCard = ({
   data,
@@ -171,7 +202,7 @@ const ProjectItem = ({
   );
 };
 
-export const ProjectsList = ({ onViewAll }: ProjectsListProps) => {
+const ProjectsListInner = ({ onViewAll, onNewProject }: ProjectsListProps) => {
   const projects = useProjectsPartial(6);
   const deleteProject = useDeleteProject();
   const selectedProjectId = useSelectedProjectStore((state) => state.selectedProjectId);
@@ -210,7 +241,29 @@ export const ProjectsList = ({ onViewAll }: ProjectsListProps) => {
   };
 
   if (projects === undefined || (selectedProjectId && selectedProject === undefined)) {
-    return <Spinner className="size-4 text-ring" />;
+    return <ProjectsListSkeleton />;
+  }
+
+  if (projects.length === 0) {
+    // No projects to delete, so the delete dialog is not mounted here.
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FolderPlusIcon />
+          </EmptyMedia>
+          <EmptyTitle>No projects yet</EmptyTitle>
+          <EmptyDescription>
+            Create your first project to start building.
+          </EmptyDescription>
+        </EmptyHeader>
+        {onNewProject ? (
+          <EmptyContent>
+            <Button onClick={onNewProject}>Create a project</Button>
+          </EmptyContent>
+        ) : null}
+      </Empty>
+    );
   }
 
   const continueProject = selectedProject ?? projects[0];
@@ -269,3 +322,15 @@ export const ProjectsList = ({ onViewAll }: ProjectsListProps) => {
     </>
   );
 };
+
+/**
+ * The list queries Convex, and a failed query throws during render. The
+ * boundary turns that into a retryable inline error state instead of the
+ * app-wide error page. Cards, delete flow and keyboard actions live in the
+ * inner component and are untouched by the boundary.
+ */
+export const ProjectsList = ({ onViewAll, onNewProject }: ProjectsListProps) => (
+  <ProjectsListErrorBoundary>
+    <ProjectsListInner onViewAll={onViewAll} onNewProject={onNewProject} />
+  </ProjectsListErrorBoundary>
+);
